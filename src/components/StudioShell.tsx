@@ -9,6 +9,7 @@ export const STEPS = [
   { href: "/themes/", label: "Themes" },
   { href: "/board/", label: "Board" },
   { href: "/finish/", label: "Download" },
+  { href: "/blueprint/", label: "Blueprint" },
 ];
 
 export function StudioShell({ children }: { children: React.ReactNode }) {
