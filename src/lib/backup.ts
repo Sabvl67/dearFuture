@@ -1,6 +1,16 @@
 // Portable project backup as one JSON file. Browser storage can be wiped, so this is the safety net.
 import { ACCEPTED_TYPES } from "./images";
-import { SCHEMA_VERSION, type BasketItem, type Board, type Project, type Theme } from "./types";
+import {
+  emptyReflection,
+  REFLECTION_KEYS,
+  REFLECTION_MAX,
+  SCHEMA_VERSION,
+  type BasketItem,
+  type Board,
+  type Project,
+  type Reflection,
+  type Theme,
+} from "./types";
 
 export interface ProjectData {
   project: Project;
@@ -129,6 +139,16 @@ function checkBoard(v: unknown): Board {
   };
 }
 
+function checkReflection(v: unknown): Reflection {
+  const r = emptyReflection();
+  if (!isObj(v)) return r;
+  for (const key of REFLECTION_KEYS) {
+    const value = v[key];
+    if (isStr(value)) r[key] = clampText(value, REFLECTION_MAX);
+  }
+  return r;
+}
+
 /** Upgrade older backups to the current shape. Add a case here whenever SCHEMA_VERSION goes up. */
 function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   const version = raw.schemaVersion;
@@ -136,7 +156,10 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   if (version > SCHEMA_VERSION) {
     throw new BackupError("This backup was made by a newer version of Dear Future. Refresh the page and try again.");
   }
-  // version 1 is current: nothing to do yet.
+  // 1 -> 2: projects gain an empty reflection.
+  if (version < 2 && isObj(raw.project) && !isObj(raw.project.reflection)) {
+    raw = { ...raw, project: { ...raw.project, reflection: emptyReflection() } };
+  }
   return raw;
 }
 
@@ -163,6 +186,7 @@ export function parseBackup(json: string): BackupFile {
     period: isStr(p.period) ? clampText(p.period, 40) : "",
     createdAt: p.createdAt,
     updatedAt: isNum(p.updatedAt) ? p.updatedAt : Date.now(),
+    reflection: checkReflection(p.reflection),
   };
   if (!Array.isArray(v.items) || !Array.isArray(v.themes) || !Array.isArray(v.boards) || !isObj(v.images)) {
     throw new BackupError("This backup is missing parts and can't be restored.");

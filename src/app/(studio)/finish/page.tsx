@@ -3,19 +3,9 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { StepFooter } from "@/components/StudioShell";
 import { BackupError, backupFileName } from "@/lib/backup";
+import { download } from "@/lib/download";
 import { exportBoardPdf, lowResolutionItems } from "@/lib/pdf";
 import { useStore } from "@/lib/store";
-
-function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 export default function FinishPage() {
   const project = useStore((s) => s.project);
@@ -235,7 +225,7 @@ export default function FinishPage() {
         </p>
       </section>
 
-      <StepFooter back={{ href: "/board/", label: "Back to board" }} />
+      <StepFooter back={{ href: "/board/", label: "Back to board" }} next={{ href: "/blueprint/", label: "Next: make a Vision Blueprint" }} />
     </div>
   );
 }

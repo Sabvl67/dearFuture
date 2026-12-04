@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { BasketItem, Board, Project, StoredBlob, Theme } from "./types";
+import { emptyReflection, type BasketItem, type Board, type Project, type StoredBlob, type Theme } from "./types";
 
 // IndexedDB via Dexie. Dexie's own version() is the IndexedDB schema (tables and indexes).
 // Project.schemaVersion is the app data shape. They are separate on purpose.
@@ -19,6 +19,18 @@ export class DearFutureDB extends Dexie {
       themes: "id, projectId, order",
       boards: "id, projectId",
     });
+    // Schema 2: projects gain a reflection object. Same tables and indexes.
+    this.version(2)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table("projects")
+          .toCollection()
+          .modify((p: Project) => {
+            p.reflection ??= emptyReflection();
+            p.schemaVersion = 2;
+          }),
+      );
   }
 }
 
