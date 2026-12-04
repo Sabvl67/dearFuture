@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ItemPreview } from "@/components/ItemPreview";
+import { ProgressBar } from "@/components/ProgressBar";
 import { StepFooter } from "@/components/StudioShell";
 import { ACCEPT_ATTR, MAX_ITEMS } from "@/lib/images";
 import { useStore } from "@/lib/store";
@@ -15,7 +16,7 @@ export default function BasketPage() {
   const moveItem = useStore((s) => s.moveItem);
 
   const [dragging, setDragging] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number; note?: string } | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -35,8 +36,16 @@ export default function BasketPage() {
     if (!list || !list.length) return;
     const files = Array.from(list);
     setMessages([]);
-    const result = await addFiles(files, (done, total) => setProgress({ done, total }));
-    setProgress(null);
+    setProgress({ done: 0, total: files.length });
+    let result;
+    try {
+      result = await addFiles(files, (done, total, note) => setProgress({ done, total, note }));
+    } catch (err) {
+      console.error(err);
+      result = { added: 0, errors: ["Something went wrong while adding photos. Reload the page and try again."] };
+    } finally {
+      setProgress(null);
+    }
     const summary = result.added ? [`Added ${result.added} photo${result.added === 1 ? "" : "s"}.`] : [];
     setMessages([...summary, ...result.errors]);
     if (inputRef.current) inputRef.current.value = "";
@@ -67,8 +76,11 @@ export default function BasketPage() {
             dragging ? "border-accent bg-accent-soft" : ""
           }`}
         >
-          <p className="font-serif text-xl">Drop photos here</p>
-          <p className="text-sm text-muted">JPEG, PNG, WebP or GIF. Up to 10 MB each.</p>
+          <p className="font-serif text-xl">
+            <span className="hidden sm:inline">Drop photos here</span>
+            <span className="sm:hidden">Add your photos</span>
+          </p>
+          <p className="text-sm text-muted">JPEG, PNG, WebP, GIF or iPhone HEIC. Up to 10 MB each.</p>
           <input
             ref={inputRef}
             id="file-input"
@@ -79,13 +91,18 @@ export default function BasketPage() {
             onChange={(e) => void handleFiles(e.target.files)}
             disabled={busy}
           />
-          <label htmlFor="file-input" className={`btn btn-primary cursor-pointer ${busy ? "pointer-events-none opacity-50" : ""}`}>
+          <label
+            htmlFor="file-input"
+            className={`btn btn-primary cursor-pointer ${busy ? "pointer-events-none opacity-50" : ""}`}
+          >
             Choose photos
           </label>
           {progress && (
-            <p className="text-sm text-muted" role="status">
-              Adding {Math.min(progress.done + 1, progress.total)} of {progress.total}…
-            </p>
+            <ProgressBar
+              done={progress.done}
+              total={progress.total}
+              label={progress.note ?? `Adding ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`}
+            />
           )}
         </div>
 
@@ -143,7 +160,9 @@ export default function BasketPage() {
                         className="input text-xs"
                         defaultValue={item.text}
                         maxLength={5000}
-                        onBlur={(e) => e.target.value.trim() && void updateItem(item.id, { text: e.target.value.trim() })}
+                        onBlur={(e) =>
+                          e.target.value.trim() && void updateItem(item.id, { text: e.target.value.trim() })
+                        }
                       />
                     </>
                   ) : (
@@ -180,7 +199,11 @@ export default function BasketPage() {
                     >
                       →
                     </button>
-                    <button type="button" className="btn btn-sm btn-danger ml-auto" onClick={() => void removeItem(item.id)}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger ml-auto"
+                      onClick={() => void removeItem(item.id)}
+                    >
                       Remove
                     </button>
                   </div>

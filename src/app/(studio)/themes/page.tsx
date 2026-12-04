@@ -25,7 +25,8 @@ export default function ThemesPage() {
     <div>
       <h1 className="font-serif text-3xl">Group into themes</h1>
       <p className="mt-2 max-w-2xl text-muted">
-        Make a theme for each part of life you want to focus on. Drag items into a theme, or use the menu under each item.
+        Make a theme for each part of life you want to focus on. Drag items into a theme, or use the menu under each
+        item.
       </p>
 
       <form
@@ -86,7 +87,10 @@ export default function ThemesPage() {
         ))}
       </div>
 
-      <StepFooter back={{ href: "/basket/", label: "Back to basket" }} next={{ href: "/board/", label: "Next: lay out your board" }} />
+      <StepFooter
+        back={{ href: "/basket/", label: "Back to basket" }}
+        next={{ href: "/board/", label: "Next: lay out your board" }}
+      />
     </div>
   );
 }
@@ -145,7 +149,9 @@ function Bucket({
               defaultValue={theme.name}
               key={theme.name}
               maxLength={80}
-              onBlur={(e) => (e.target.value.trim() ? void renameTheme(theme.id, e.target.value) : (e.target.value = theme.name))}
+              onBlur={(e) =>
+                e.target.value.trim() ? void renameTheme(theme.id, e.target.value) : (e.target.value = theme.name)
+              }
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             />
             <button
@@ -166,7 +172,9 @@ function Bucket({
         {theme && " · deleting a theme keeps its items"}
       </p>
       {items.length === 0 ? (
-        <p className="mt-4 flex-1 rounded-md border border-dashed border-line p-4 text-center text-sm text-muted">Drag items here</p>
+        <p className="mt-4 flex-1 rounded-md border border-dashed border-line p-4 text-center text-sm text-muted">
+          Drag items here
+        </p>
       ) : (
         <ul className="mt-3 grid grid-cols-3 gap-2">
           {items.map((item) => (

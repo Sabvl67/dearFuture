@@ -58,7 +58,8 @@ Every thread and every build in this project follows these rules. When work touc
 
 ## Codebase notes for Claude
 - Stack: Next.js (static export, `output: "export"`), TypeScript strict, Tailwind v4, Zustand, Dexie, pdf-lib. No server code.
-- Before opening a PR run `npm run typecheck`, `npm test` and `npm run build`.
+- Before opening a PR run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` (`npm run format` fixes formatting).
 - Data model in `src/lib/types.ts`. Changing a stored shape means bumping `SCHEMA_VERSION` and adding a migration.
-- Layout rects are fractions of the page so the screen preview and the PDF share one source (`src/lib/layout.ts`).
+- Layout rects are fractions of the page so the screen preview and the PDF share one source (`src/lib/layout.ts`). Board templates (layout engine plus page style) live in `TEMPLATES` there; `BoardCanvas` renders them on screen and `pdf.ts` prints them.
+- HEIC photos are converted to JPEG on upload (`convertHeic` in `src/lib/images.ts`). The converter (`heic-to`, LGPL libheif) is loaded only when a HEIC file is added.
 - PDF text is drawn to a canvas first so any language or emoji prints.

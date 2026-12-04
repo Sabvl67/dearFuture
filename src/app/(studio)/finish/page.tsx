@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { ProgressBar } from "@/components/ProgressBar";
 import { StepFooter } from "@/components/StudioShell";
 import { BackupError, backupFileName } from "@/lib/backup";
 import { exportBoardPdf, lowResolutionItems } from "@/lib/pdf";
@@ -27,10 +28,13 @@ export default function FinishPage() {
   const startOver = useStore((s) => s.startOver);
   const updateProject = useStore((s) => s.updateProject);
 
-  const [pdfState, setPdfState] = useState<string | null>(null);
-  const [pdfError, setPdfError] = useState<string | null>(null);
-  const [backupState, setBackupState] = useState<string | null>(null);
+  type Progress = { done: number; total: number; label: string };
+  const [pdfProgress, setPdfProgress] = useState<Progress | null>(null);
+  const [pdfMsg, setPdfMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [backupProgress, setBackupProgress] = useState<Progress | null>(null);
+  const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pendingRestore, setPendingRestore] = useState<File | null>(null);
+  const [restoreProgress, setRestoreProgress] = useState<Progress | null>(null);
   const [restoreMsg, setRestoreMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
@@ -42,48 +46,89 @@ export default function FinishPage() {
 
   async function makePdf() {
     if (!board) return;
-    setPdfError(null);
-    setPdfState("Preparing…");
+    setPdfMsg(null);
+    setPdfProgress({ done: 0, total: 1, label: "Preparing your PDF…" });
     try {
-      const bytes = await exportBoardPdf({
+      const { bytes, skipped } = await exportBoardPdf({
         board,
         items,
         getOriginal,
-        onProgress: (done, total) => setPdfState(`Adding item ${Math.min(done + 1, total)} of ${total}…`),
+        onProgress: (done, total) =>
+          setPdfProgress({ done, total, label: `Adding item ${Math.min(done + 1, total)} of ${total}…` }),
       });
-      download(new Blob([bytes as BlobPart], { type: "application/pdf" }), backupFileName(board.title || title).replace(/\.json$/, ".pdf"));
-      setPdfState(null);
+      download(
+        new Blob([bytes as BlobPart], { type: "application/pdf" }),
+        backupFileName(board.title || title).replace(/\.json$/, ".pdf"),
+      );
+      setPdfMsg(
+        skipped
+          ? {
+              ok: false,
+              text: `PDF downloaded, but ${skipped} item${skipped === 1 ? "" : "s"} couldn't be added and ${skipped === 1 ? "is" : "are"} blank. Try removing and re-adding ${skipped === 1 ? "that photo" : "those photos"}.`,
+            }
+          : { ok: true, text: "PDF downloaded. Check your downloads folder." },
+      );
     } catch (err) {
       console.error(err);
-      setPdfState(null);
-      setPdfError("The PDF couldn't be made. Try fewer or smaller photos, or another browser.");
+      setPdfMsg({ ok: false, text: "The PDF couldn't be made. Try fewer or smaller photos, or another browser." });
+    } finally {
+      setPdfProgress(null);
     }
   }
 
   async function makeBackup() {
-    setBackupState("Packing your project…");
+    setBackupMsg(null);
+    setBackupProgress({ done: 0, total: 1, label: "Packing your project…" });
     try {
-      download(await exportBackup(), backupFileName(title));
-      setBackupState("Backup downloaded. Keep it somewhere safe, like cloud storage or email to yourself.");
+      const blob = await exportBackup((done, total) =>
+        setBackupProgress({ done, total, label: `Packing photo ${Math.min(done + 1, total)} of ${total}…` }),
+      );
+      download(blob, backupFileName(title));
+      setBackupMsg({
+        ok: true,
+        text: "Backup downloaded. Keep it somewhere safe, like cloud storage or an email to yourself.",
+      });
     } catch (err) {
       console.error(err);
-      setBackupState("The backup couldn't be made. Your project is unchanged.");
+      const quota = err instanceof Error && /memory|allocation|quota/i.test(err.message);
+      setBackupMsg({
+        ok: false,
+        text: quota
+          ? "This project is too big for your browser to pack in one go. Try a computer, or remove a few large photos. Your project is unchanged."
+          : "The backup couldn't be made. Your project is unchanged.",
+      });
+    } finally {
+      setBackupProgress(null);
     }
   }
 
   async function confirmRestore() {
     if (!pendingRestore) return;
-    setRestoreMsg({ ok: true, text: "Restoring…" });
+    setRestoreMsg(null);
+    setRestoreProgress({ done: 0, total: 1, label: "Reading backup…" });
     try {
-      await restoreBackup(pendingRestore);
-      setRestoreMsg({ ok: true, text: "Backup restored." });
+      const { skipped } = await restoreBackup(pendingRestore, (done, total) =>
+        setRestoreProgress({ done, total, label: `Restoring photo ${Math.min(done + 1, total)} of ${total}…` }),
+      );
+      setRestoreMsg(
+        skipped
+          ? {
+              ok: false,
+              text: `Backup restored, but ${skipped} photo${skipped === 1 ? " was" : "s were"} damaged and left out.`,
+            }
+          : { ok: true, text: "Backup restored." },
+      );
     } catch (err) {
       if (!(err instanceof BackupError)) console.error(err);
       setRestoreMsg({
         ok: false,
-        text: err instanceof BackupError ? err.message : "That backup couldn't be restored. Your current project is unchanged.",
+        text:
+          err instanceof BackupError
+            ? err.message
+            : "That backup couldn't be restored. Your current project is unchanged.",
       });
     } finally {
+      setRestoreProgress(null);
       setPendingRestore(null);
       if (fileRef.current) fileRef.current.value = "";
     }
@@ -99,27 +144,43 @@ export default function FinishPage() {
         </h2>
         {!board || placedCount === 0 ? (
           <p className="mt-2 text-muted">
-            Your board is empty. <Link href="/board/" className="underline">Lay out your board</Link> first.
+            Your board is empty.{" "}
+            <Link href="/board/" className="underline">
+              Lay out your board
+            </Link>{" "}
+            first.
           </p>
         ) : (
           <>
             <p className="mt-2 text-sm text-muted">
-              {placedCount} item{placedCount === 1 ? "" : "s"} on one {board.pageSize === "letter" ? "US Letter" : "A4"} {board.orientation} page.
+              {placedCount} item{placedCount === 1 ? "" : "s"} on one {board.pageSize === "letter" ? "US Letter" : "A4"}{" "}
+              {board.orientation} page.
             </p>
             {lowRes.length > 0 && (
               <p className="mt-2 text-sm text-danger">
-                {lowRes.length} photo{lowRes.length === 1 ? " is" : "s are"} low resolution for its size on the page and may print blurry.
+                {lowRes.length} photo{lowRes.length === 1 ? " is" : "s are"} low resolution for its size on the page and
+                may print blurry.
               </p>
             )}
-            <button type="button" className="btn btn-primary mt-4" onClick={() => void makePdf()} disabled={pdfState !== null}>
-              Download PDF
+            <button
+              type="button"
+              className="btn btn-primary mt-4 w-full sm:w-auto"
+              onClick={() => void makePdf()}
+              disabled={pdfProgress !== null}
+            >
+              {pdfProgress ? "Making your PDF…" : "Download PDF"}
             </button>
-            <p className="mt-2 text-sm text-muted" role="status">
-              {pdfState}
-            </p>
-            {pdfError && (
-              <p className="mt-2 text-sm text-danger" role="alert">
-                {pdfError}
+            {pdfProgress && (
+              <div className="mt-3">
+                <ProgressBar {...pdfProgress} />
+              </div>
+            )}
+            {pdfMsg && (
+              <p
+                className={`mt-2 text-sm ${pdfMsg.ok ? "text-accent-strong" : "text-danger"}`}
+                role={pdfMsg.ok ? "status" : "alert"}
+              >
+                {pdfMsg.text}
               </p>
             )}
           </>
@@ -131,8 +192,8 @@ export default function FinishPage() {
           Back up your project
         </h2>
         <p className="mt-2 max-w-2xl text-sm text-muted">
-          Your project is saved only in this browser on this device. Clearing browsing data, or the browser freeing up space, can erase it. Download a
-          backup file now and then. You can restore it here later, or on another device.
+          Your project is saved only in this browser on this device. Clearing browsing data, or the browser freeing up
+          space, can erase it. Download a backup file now and then. You can restore it here later, or on another device.
         </p>
         <div className="mt-4">
           <label htmlFor="project-title" className="label">
@@ -147,12 +208,27 @@ export default function FinishPage() {
             onBlur={(e) => e.target.value.trim() && void updateProject({ title: e.target.value.trim() })}
           />
         </div>
-        <button type="button" className="btn btn-primary mt-4" onClick={() => void makeBackup()} disabled={backupState === "Packing your project…"}>
-          Download backup file
+        <button
+          type="button"
+          className="btn btn-primary mt-4 w-full sm:w-auto"
+          onClick={() => void makeBackup()}
+          disabled={backupProgress !== null || restoreProgress !== null}
+        >
+          {backupProgress ? "Packing…" : "Download backup file"}
         </button>
-        <p className="mt-2 text-sm text-muted" role="status">
-          {backupState}
-        </p>
+        {backupProgress && (
+          <div className="mt-3">
+            <ProgressBar {...backupProgress} />
+          </div>
+        )}
+        {backupMsg && (
+          <p
+            className={`mt-2 text-sm ${backupMsg.ok ? "text-accent-strong" : "text-danger"}`}
+            role={backupMsg.ok ? "status" : "alert"}
+          >
+            {backupMsg.text}
+          </p>
+        )}
 
         <div className="mt-6 border-t border-line pt-6">
           <h3 className="font-medium">Restore from a backup</h3>
@@ -172,17 +248,28 @@ export default function FinishPage() {
             Choose backup file
           </label>
           {pendingRestore && (
-            <div className="mt-3 rounded-md border border-danger p-4" role="alertdialog" aria-labelledby="restore-confirm">
+            <div
+              className="mt-3 rounded-md border border-danger p-4"
+              role="alertdialog"
+              aria-labelledby="restore-confirm"
+            >
               <p id="restore-confirm" className="text-sm">
-                Replace your current project with <strong>{pendingRestore.name}</strong>? Anything not in that backup will be lost.
+                Replace your current project with <strong>{pendingRestore.name}</strong>? Anything not in that backup
+                will be lost.
               </p>
-              <div className="mt-3 flex gap-2">
-                <button type="button" className="btn btn-danger" onClick={() => void confirmRestore()}>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => void confirmRestore()}
+                  disabled={restoreProgress !== null}
+                >
                   Replace with backup
                 </button>
                 <button
                   type="button"
                   className="btn"
+                  disabled={restoreProgress !== null}
                   onClick={() => {
                     setPendingRestore(null);
                     if (fileRef.current) fileRef.current.value = "";
@@ -193,8 +280,16 @@ export default function FinishPage() {
               </div>
             </div>
           )}
+          {restoreProgress && (
+            <div className="mt-3">
+              <ProgressBar {...restoreProgress} />
+            </div>
+          )}
           {restoreMsg && (
-            <p className={`mt-2 text-sm ${restoreMsg.ok ? "text-accent-strong" : "text-danger"}`} role="status">
+            <p
+              className={`mt-2 text-sm ${restoreMsg.ok ? "text-accent-strong" : "text-danger"}`}
+              role={restoreMsg.ok ? "status" : "alert"}
+            >
               {restoreMsg.text}
             </p>
           )}

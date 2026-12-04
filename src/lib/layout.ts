@@ -13,9 +13,155 @@ export function pageDims(size: PageSize, orientation: Orientation) {
   return orientation === "portrait" ? { w: p.w, h: p.h } : { w: p.h, h: p.w };
 }
 
-const MARGIN_PT = 36; // 0.5 inch, safe for most home printers
-const TITLE_PT = 54;
-const GAP_PT = 8;
+// ---------------------------------------------------------------------------
+// Templates
+
+export interface TemplateStyle {
+  /** Page background. */
+  background: string;
+  /** Background behind notes. */
+  noteBackground: string;
+  ink: string;
+  titleFont: "serif" | "sans";
+  titleAlign: "center" | "left";
+  titleUppercase: boolean;
+  /** Largest title size in points. */
+  titleSizePt: number;
+}
+
+export interface TemplateSpec {
+  id: TemplateId;
+  label: string;
+  hint: string;
+  marginPt: number;
+  titlePt: number;
+  gapPt: number;
+  style: TemplateStyle;
+}
+
+const INK = "#1f2421";
+const IVORY = "#fbf9f4";
+const SAND = "#f1ece2";
+const SAGE_TINT = "#eef1ec";
+const NOTE = "#f4f3ee";
+
+export const TEMPLATES: TemplateSpec[] = [
+  {
+    id: "collage",
+    label: "Feature collage",
+    hint: "One large photo up top, the rest fill in around it.",
+    marginPt: 36,
+    titlePt: 54,
+    gapPt: 8,
+    style: {
+      background: "#ffffff",
+      noteBackground: NOTE,
+      ink: INK,
+      titleFont: "serif",
+      titleAlign: "center",
+      titleUppercase: false,
+      titleSizePt: 26,
+    },
+  },
+  {
+    id: "grid",
+    label: "Even grid",
+    hint: "Every item gets the same space. Tidy and balanced.",
+    marginPt: 36,
+    titlePt: 54,
+    gapPt: 8,
+    style: {
+      background: "#ffffff",
+      noteBackground: NOTE,
+      ink: INK,
+      titleFont: "serif",
+      titleAlign: "center",
+      titleUppercase: false,
+      titleSizePt: 26,
+    },
+  },
+  {
+    id: "editorial",
+    label: "Magazine",
+    hint: "A wide cover photo with a bold heading, like a magazine spread.",
+    marginPt: 32,
+    titlePt: 64,
+    gapPt: 10,
+    style: {
+      background: "#ffffff",
+      noteBackground: SAND,
+      ink: INK,
+      titleFont: "sans",
+      titleAlign: "left",
+      titleUppercase: true,
+      titleSizePt: 30,
+    },
+  },
+  {
+    id: "mosaic",
+    label: "Mosaic",
+    hint: "Columns that follow each photo's shape, so less gets cropped.",
+    marginPt: 28,
+    titlePt: 50,
+    gapPt: 5,
+    style: {
+      background: SAND,
+      noteBackground: "#ffffff",
+      ink: INK,
+      titleFont: "serif",
+      titleAlign: "center",
+      titleUppercase: false,
+      titleSizePt: 24,
+    },
+  },
+  {
+    id: "centerpiece",
+    label: "Centerpiece",
+    hint: "Your main goal in the middle, framed by the rest above and below.",
+    marginPt: 36,
+    titlePt: 54,
+    gapPt: 8,
+    style: {
+      background: SAGE_TINT,
+      noteBackground: "#ffffff",
+      ink: INK,
+      titleFont: "serif",
+      titleAlign: "center",
+      titleUppercase: false,
+      titleSizePt: 26,
+    },
+  },
+  {
+    id: "minimal",
+    label: "Minimal",
+    hint: "Wide margins and plenty of white space. Calm and quiet.",
+    marginPt: 64,
+    titlePt: 70,
+    gapPt: 20,
+    style: {
+      background: IVORY,
+      noteBackground: NOTE,
+      ink: INK,
+      titleFont: "serif",
+      titleAlign: "center",
+      titleUppercase: false,
+      titleSizePt: 22,
+    },
+  },
+];
+
+export const TEMPLATE_IDS = TEMPLATES.map((t) => t.id);
+
+export function getTemplate(id: TemplateId): TemplateSpec {
+  return TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0]!;
+}
+
+export function isTemplateId(v: unknown): v is TemplateId {
+  return typeof v === "string" && (TEMPLATE_IDS as string[]).includes(v);
+}
+
+// ---------------------------------------------------------------------------
+// Page frame
 
 export interface PageFrame {
   page: { w: number; h: number };
@@ -25,17 +171,20 @@ export interface PageFrame {
   gapY: number;
 }
 
-export function pageFrame(size: PageSize, orientation: Orientation): PageFrame {
+export function pageFrame(size: PageSize, orientation: Orientation, templateId: TemplateId = "grid"): PageFrame {
+  const t = getTemplate(templateId);
   const page = pageDims(size, orientation);
-  const mx = MARGIN_PT / page.w;
-  const my = MARGIN_PT / page.h;
-  const titleH = TITLE_PT / page.h;
+  // Landscape pages are short, so trim the margin a little to keep room for photos.
+  const margin = orientation === "landscape" ? t.marginPt * 0.8 : t.marginPt;
+  const mx = margin / page.w;
+  const my = margin / page.h;
+  const titleH = t.titlePt / page.h;
   return {
     page,
     title: { x: mx, y: my, w: 1 - 2 * mx, h: titleH },
     content: { x: mx, y: my + titleH, w: 1 - 2 * mx, h: 1 - 2 * my - titleH },
-    gapX: GAP_PT / page.w,
-    gapY: GAP_PT / page.h,
+    gapX: t.gapPt / page.w,
+    gapY: t.gapPt / page.h,
   };
 }
 
@@ -49,94 +198,213 @@ export function orderItemsForBoard(items: BasketItem[], themes: Theme[]): Basket
   return [...items].sort((a, b) => rank(a) - rank(b) || a.order - b.order);
 }
 
-interface Cell {
-  col: number;
-  row: number;
-  cw: number;
-  ch: number;
+// ---------------------------------------------------------------------------
+// Layout helpers
+
+export interface LayoutItem {
+  id: string;
+  /** Width divided by height. Notes count as square. */
+  aspect: number;
 }
 
-function cellsToRects(cells: Cell[], cols: number, rows: number, frame: PageFrame): Rect[] {
-  const { content, gapX, gapY } = frame;
-  const cellW = (content.w - gapX * (cols - 1)) / cols;
-  const cellH = (content.h - gapY * (rows - 1)) / rows;
-  // Fractional col/cw (from a stretched last row) still lines up: see stretchLastRow.
-  return cells.map((c) => ({
-    x: content.x + c.col * (cellW + gapX),
-    y: content.y + c.row * (cellH + gapY),
-    w: c.cw * cellW + (c.cw - 1) * gapX,
-    h: c.ch * cellH + (c.ch - 1) * gapY,
+export function toLayoutItems(items: BasketItem[]): LayoutItem[] {
+  return items.map((i) => ({
+    id: i.id,
+    aspect: i.kind === "image" && i.height > 0 ? i.width / i.height : 1,
   }));
 }
 
-/** Widen a partly filled last row so the page has no empty gap at the bottom right. */
-function stretchLastRow(cells: Cell[], cols: number, minRow: number): Cell[] {
-  const lastRow = Math.max(...cells.map((c) => c.row));
-  if (lastRow < minRow) return cells;
-  const last = cells.filter((c) => c.row === lastRow && c.ch === 1);
-  if (last.length === 0 || last.length >= cols) return cells;
-  const cw = cols / last.length;
-  last.forEach((c, i) => {
-    c.col = i * cw;
-    c.cw = cw;
-  });
-  return cells;
+interface Ctx {
+  frame: PageFrame;
 }
 
-/** Pick a column count that keeps cells close to square on this page. */
-function bestCols(n: number, frame: PageFrame): number {
-  const aspect = (frame.content.w * frame.page.w) / (frame.content.h * frame.page.h);
-  return Math.max(1, Math.min(n, Math.round(Math.sqrt(n * aspect)) || 1));
+/** Ratio of a rect's real width to height (rects are page fractions, so pages scale them). */
+function realAspect(r: Rect, { frame }: Ctx) {
+  return (r.w * frame.page.w) / (r.h * frame.page.h);
 }
 
-function gridCells(n: number, frame: PageFrame): { cells: Cell[]; cols: number; rows: number } {
-  const cols = bestCols(n, frame);
+/** Pick a column count that keeps cells close to square in this area. */
+function bestCols(n: number, area: Rect, ctx: Ctx): number {
+  return Math.max(1, Math.min(n, Math.round(Math.sqrt(n * realAspect(area, ctx))) || 1));
+}
+
+/**
+ * n equal cells in rows, filling `area`. A partly filled last row is stretched across
+ * the full width so the page never ends with an empty gap at the bottom right.
+ */
+function gridIn(n: number, area: Rect, ctx: Ctx, cols = bestCols(n, area, ctx)): Rect[] {
+  if (n <= 0) return [];
+  const { gapX, gapY } = ctx.frame;
   const rows = Math.ceil(n / cols);
-  const cells = Array.from({ length: n }, (_, i) => ({ col: i % cols, row: Math.floor(i / cols), cw: 1, ch: 1 }));
-  return { cells: stretchLastRow(cells, cols, 0), cols, rows };
-}
-
-/** First item is featured at 2x2, the rest fill the remaining cells in reading order. */
-function collageCells(n: number, frame: PageFrame): { cells: Cell[]; cols: number; rows: number } {
-  if (n <= 2) return gridCells(n, frame);
-  const cols = n <= 5 ? 3 : n <= 12 ? 4 : 5;
-  // Featured block takes 4 cells; others take 1 each.
-  const rows = Math.max(2, Math.ceil((n - 1 + 4) / cols));
-  const taken = new Set<string>();
-  const cells: Cell[] = [{ col: 0, row: 0, cw: 2, ch: 2 }];
-  for (const [c, r] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) taken.add(`${c},${r}`);
-  let r = 0;
-  let c = 0;
-  while (cells.length < n) {
-    if (!taken.has(`${c},${r}`)) {
-      cells.push({ col: c, row: r, cw: 1, ch: 1 });
-      taken.add(`${c},${r}`);
-    }
-    c++;
-    if (c >= cols) {
-      c = 0;
-      r++;
+  const cellH = (area.h - gapY * (rows - 1)) / rows;
+  const rects: Rect[] = [];
+  for (let r = 0; r < rows; r++) {
+    const inRow = Math.min(cols, n - r * cols);
+    const cellW = (area.w - gapX * (inRow - 1)) / inRow;
+    for (let c = 0; c < inRow; c++) {
+      rects.push({ x: area.x + c * (cellW + gapX), y: area.y + r * (cellH + gapY), w: cellW, h: cellH });
     }
   }
-  // Rows 0 and 1 sit beside the featured block, so only stretch rows below it.
-  return { cells: stretchLastRow(cells, cols, 2), cols, rows };
+  return rects;
 }
+
+/** Split an area into a top part of fraction `f` and the rest, with a gap between. */
+function splitY(area: Rect, f: number, gap: number): [Rect, Rect] {
+  const h1 = (area.h - gap) * f;
+  return [
+    { ...area, h: h1 },
+    { ...area, y: area.y + h1 + gap, h: area.h - h1 - gap },
+  ];
+}
+
+function splitX(area: Rect, f: number, gap: number): [Rect, Rect] {
+  const w1 = (area.w - gap) * f;
+  return [
+    { ...area, w: w1 },
+    { ...area, x: area.x + w1 + gap, w: area.w - w1 - gap },
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Templates
+
+/** First item is featured at 2x2 cells, the rest fill the remaining cells in reading order. */
+function collage(items: LayoutItem[], area: Rect, ctx: Ctx): Rect[] {
+  const n = items.length;
+  if (n <= 2) return gridIn(n, area, ctx);
+  const { gapX, gapY } = ctx.frame;
+  const cols = n <= 5 ? 3 : n <= 12 ? 4 : 5;
+  const rows = Math.max(2, Math.ceil((n - 1 + 4) / cols));
+  const cellW = (area.w - gapX * (cols - 1)) / cols;
+  const cellH = (area.h - gapY * (rows - 1)) / rows;
+  const cell = (col: number, row: number, cw = 1, ch = 1): Rect => ({
+    x: area.x + col * (cellW + gapX),
+    y: area.y + row * (cellH + gapY),
+    w: cw * cellW + (cw - 1) * gapX,
+    h: ch * cellH + (ch - 1) * gapY,
+  });
+  const rects: Rect[] = [cell(0, 0, 2, 2)];
+  // Cells beside the feature in rows 0 and 1.
+  for (let r = 0; r < 2 && rects.length < n; r++)
+    for (let c = 2; c < cols && rects.length < n; c++) rects.push(cell(c, r));
+  // Everything else goes in full rows below, stretched to fill.
+  const rest = n - rects.length;
+  if (rest > 0) {
+    const top = area.y + 2 * (cellH + gapY);
+    const below: Rect = { x: area.x, y: top, w: area.w, h: area.y + area.h - top };
+    rects.push(...gridIn(rest, below, ctx, cols));
+  }
+  return rects;
+}
+
+/** A wide cover photo, then the rest in a grid. Landscape pages put the cover on the left. */
+function editorial(items: LayoutItem[], area: Rect, ctx: Ctx): Rect[] {
+  const n = items.length;
+  if (n === 1) return [area];
+  const { gapX, gapY } = ctx.frame;
+  const landscape = ctx.frame.page.w > ctx.frame.page.h;
+  const share = n <= 3 ? 0.6 : n <= 9 ? 0.52 : 0.42;
+  const [hero, rest] = landscape ? splitX(area, share, gapX) : splitY(area, share, gapY);
+  return [hero, ...gridIn(n - 1, rest, ctx)];
+}
+
+/**
+ * Masonry columns. Each item goes in the currently shortest column, sized by its own shape,
+ * then every column is scaled to the full height so the page edges stay straight.
+ */
+function mosaic(items: LayoutItem[], area: Rect, ctx: Ctx): Rect[] {
+  const n = items.length;
+  const { gapX, gapY, page } = ctx.frame;
+  const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * realAspect(area, ctx) * 0.8)) || 1));
+  const colW = (area.w - gapX * (cols - 1)) / cols;
+  const colWReal = colW * page.w;
+  const heights = new Array<number>(cols).fill(0);
+  const members: number[][] = Array.from({ length: cols }, () => []);
+  items.forEach((item, i) => {
+    // Clamp extreme panoramas and tall screenshots so nothing becomes a sliver.
+    const aspect = Math.min(2, Math.max(0.5, item.aspect || 1));
+    let c = 0;
+    for (let k = 1; k < cols; k++) if (heights[k]! < heights[c]! - 1e-9) c = k;
+    members[c]!.push(i);
+    heights[c]! += colWReal / aspect;
+  });
+  const rects = new Array<Rect>(n);
+  members.forEach((list, c) => {
+    const free = area.h - gapY * (list.length - 1);
+    const natural = list.map((i) => colWReal / Math.min(2, Math.max(0.5, items[i]!.aspect || 1)));
+    const total = natural.reduce((a, b) => a + b, 0);
+    let y = area.y;
+    list.forEach((i, k) => {
+      const h = (natural[k]! / total) * free;
+      rects[i] = { x: area.x + c * (colW + gapX), y, w: colW, h };
+      y += h + gapY;
+    });
+  });
+  return rects;
+}
+
+/** First item in the middle, the rest split into bands above and below it. */
+function centerpiece(items: LayoutItem[], area: Rect, ctx: Ctx): Rect[] {
+  const n = items.length;
+  if (n <= 2) return gridIn(n, area, ctx);
+  const { gapY } = ctx.frame;
+  const rest = n - 1;
+  const topCount = Math.ceil(rest / 2);
+  const bottomCount = rest - topCount;
+  const perRow = Math.max(2, Math.min(8, Math.ceil(Math.sqrt(rest * 1.6))));
+  const topRows = Math.ceil(topCount / perRow);
+  const bottomRows = bottomCount ? Math.ceil(bottomCount / perRow) : 0;
+  const totalRows = topRows + bottomRows;
+  // One gap after each row of the top band, one before each row of the bottom band.
+  const gaps = totalRows * gapY;
+  const rowH = Math.min(area.h * 0.19, (area.h * 0.62 - gaps) / totalRows);
+  const topH = topRows * rowH + (topRows - 1) * gapY;
+  const bottomH = bottomRows ? bottomRows * rowH + (bottomRows - 1) * gapY : 0;
+  const centerH = area.h - totalRows * rowH - gaps;
+  const top: Rect = { ...area, h: topH };
+  const center: Rect = { ...area, y: area.y + topH + gapY, h: centerH };
+  const bottom: Rect = { ...area, y: center.y + centerH + gapY, h: bottomH };
+  const cols = (k: number) => Math.min(k, perRow);
+  return [
+    center,
+    ...gridIn(topCount, top, ctx, cols(topCount)),
+    ...gridIn(bottomCount, bottom, ctx, cols(bottomCount)),
+  ];
+}
+
+const ENGINES: Record<TemplateId, (items: LayoutItem[], area: Rect, ctx: Ctx) => Rect[]> = {
+  grid: (items, area, ctx) => gridIn(items.length, area, ctx),
+  collage,
+  editorial,
+  mosaic,
+  centerpiece,
+  minimal: (items, area, ctx) => gridIn(items.length, area, ctx),
+};
 
 export function layoutBoard(
   templateId: TemplateId,
-  itemIds: string[],
+  items: LayoutItem[],
   size: PageSize,
   orientation: Orientation,
   makeId: () => string,
 ): BoardSlot[] {
-  const n = itemIds.length;
-  if (n === 0) return [];
-  const frame = pageFrame(size, orientation);
-  const { cells, cols, rows } = templateId === "collage" ? collageCells(n, frame) : gridCells(n, frame);
-  return cellsToRects(cells, cols, rows, frame).map((rect, i) => ({ ...rect, id: makeId(), itemId: itemIds[i] ?? null }));
+  if (items.length === 0) return [];
+  const frame = pageFrame(size, orientation, templateId);
+  const rects = ENGINES[templateId](items, frame.content, { frame });
+  return rects.map((rect, i) => ({ ...rect, id: makeId(), itemId: items[i]?.id ?? null }));
 }
 
-export const TEMPLATES: { id: TemplateId; label: string; hint: string }[] = [
-  { id: "grid", label: "Even grid", hint: "Every item gets the same space." },
-  { id: "collage", label: "Feature collage", hint: "The first item is large, the rest fill around it." },
-];
+/**
+ * Suggest a template from what's in the basket. Deterministic and free:
+ * few items suit a cover layout, mixed photo shapes suit the mosaic, lots of items suit a grid.
+ */
+export function suggestTemplate(items: LayoutItem[]): TemplateId {
+  const n = items.length;
+  if (n <= 1) return "minimal";
+  if (n <= 5) return "editorial";
+  if (n > 30) return "grid";
+  const shapes = items.map((i) => (i.aspect > 1.15 ? "wide" : i.aspect < 0.87 ? "tall" : "square"));
+  const kinds = new Set(shapes).size;
+  if (kinds >= 2 && shapes.filter((s) => s !== "square").length / n >= 0.4) return "mosaic";
+  return "collage";
+}

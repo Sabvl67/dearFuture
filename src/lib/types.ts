@@ -58,7 +58,8 @@ export interface Theme {
   order: number;
 }
 
-export type TemplateId = "grid" | "collage";
+// Adding a template id widens this union; older saved boards stay valid, so no schema bump is needed.
+export type TemplateId = "grid" | "collage" | "editorial" | "mosaic" | "centerpiece" | "minimal";
 export type PageSize = "letter" | "a4";
 export type Orientation = "portrait" | "landscape";
 

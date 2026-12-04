@@ -3,13 +3,17 @@ import Link from "next/link";
 const steps = [
   { n: 1, title: "Collect", body: "Drop in photos and write down wishes. They don't have to make sense yet." },
   { n: 2, title: "Group", body: "Sort everything into themes like Travel or A slower year." },
-  { n: 3, title: "Arrange", body: "Pick a layout. Your themes are placed on the board for you, and you can swap anything." },
+  {
+    n: 3,
+    title: "Arrange",
+    body: "Pick a layout. Your themes are placed on the board for you, and you can swap anything.",
+  },
   { n: 4, title: "Print", body: "Download a Letter or A4 PDF, plus a backup file of your project." },
 ];
 
 export default function Home() {
   return (
-    <main className="mx-auto max-w-3xl px-4 pb-28 pt-16 sm:pt-24">
+    <main className="mx-auto max-w-3xl px-4 pt-16 pb-28 sm:pt-24">
       <p className="font-serif text-lg text-muted">Dear Future</p>
       <h1 className="mt-3 font-serif text-4xl leading-tight sm:text-5xl">
         Make a vision board from the photos and notes you already have.
