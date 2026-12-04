@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { BackupError, backupFileName, buildBackupBlob, parseBackup, type ProjectData } from "./backup";
+import { SCHEMA_VERSION } from "./types";
+import { validateFile } from "./images";
+
+const data: ProjectData = {
+  project: { id: "p1", schemaVersion: 1, title: "My 2027 vision", period: "2027", createdAt: 1, updatedAt: 2 },
+  items: [
+    { id: "i1", projectId: "p1", kind: "note", text: "Learn French ✨ 学习", themeIds: ["t1"], caption: "", order: 1, createdAt: 1 },
+    {
+      id: "i2",
+      projectId: "p1",
+      kind: "image",
+      fileName: "lisbon.jpg",
+      mimeType: "image/jpeg",
+      byteSize: 3,
+      width: 10,
+      height: 20,
+      hash: "abc",
+      themeIds: ["t1", "gone"],
+      caption: "Trip",
+      order: 2,
+      createdAt: 1,
+    },
+  ],
+  themes: [{ id: "t1", projectId: "p1", name: "Travel", order: 1 }],
+  boards: [
+    {
+      id: "b1",
+      projectId: "p1",
+      title: "Board",
+      templateId: "grid",
+      pageSize: "letter",
+      orientation: "portrait",
+      updatedAt: 3,
+      slots: [
+        { id: "s1", x: 0.1, y: 0.1, w: 0.4, h: 0.4, itemId: "i2" },
+        { id: "s2", x: 0.5, y: 0.1, w: 0.4, h: 0.4, itemId: "missing" },
+      ],
+    },
+  ],
+};
+const images = { i2: { mimeType: "image/jpeg", data: Buffer.from([1, 2, 3]).toString("base64") } };
+
+describe("backup round trip", () => {
+  it("restores what was exported and drops broken references", async () => {
+    const text = await buildBackupBlob(data, images, new Date("2026-12-04T00:00:00Z")).text();
+    const back = parseBackup(text);
+    expect(back.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(back.project.title).toBe("My 2027 vision");
+    expect(back.items).toHaveLength(2);
+    expect(back.items[0]).toMatchObject({ kind: "note", text: "Learn French ✨ 学习" });
+    expect(back.items[1]!.themeIds).toEqual(["t1"]);
+    expect(back.boards[0]!.slots[1]!.itemId).toBeNull();
+    expect(Buffer.from(back.images.i2!.data, "base64")).toEqual(Buffer.from([1, 2, 3]));
+  });
+
+  it("works with no images", async () => {
+    const text = await buildBackupBlob({ ...data, items: [data.items[0]!] }, {}).text();
+    expect(parseBackup(text).items).toHaveLength(1);
+  });
+});
+
+describe("parseBackup rejects bad files", () => {
+  const good = async () => JSON.parse(await buildBackupBlob(data, images).text());
+  it("not JSON", () => expect(() => parseBackup("nope")).toThrow(BackupError));
+  it("other app", () => expect(() => parseBackup('{"app":"x"}')).toThrow(/isn't a Dear Future backup/));
+  it("newer schema", async () => {
+    const f = await good();
+    f.schemaVersion = SCHEMA_VERSION + 1;
+    expect(() => parseBackup(JSON.stringify(f))).toThrow(/newer version/);
+  });
+  it("missing photo bytes", async () => {
+    const f = await good();
+    f.images = {};
+    expect(() => parseBackup(JSON.stringify(f))).toThrow(/lisbon.jpg/);
+  });
+  it("disallowed image type", async () => {
+    const f = await good();
+    f.items[1].mimeType = "image/svg+xml";
+    expect(() => parseBackup(JSON.stringify(f))).toThrow(BackupError);
+  });
+});
+
+describe("helpers", () => {
+  it("file name", () => expect(backupFileName("My 2027 Vision!", new Date("2026-12-04T10:00:00Z"))).toBe("dear-future-my-2027-vision-2026-12-04.json"));
+  it("validateFile", () => {
+    expect(validateFile({ name: "a.jpg", type: "image/jpeg", size: 100 }).ok).toBe(true);
+    expect(validateFile({ name: "a.heic", type: "image/heic", size: 100 }).ok).toBe(false);
+    expect(validateFile({ name: "a.png", type: "image/png", size: 11 * 1024 * 1024 }).ok).toBe(false);
+  });
+});

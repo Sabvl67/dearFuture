@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* Calm neutrals with one restrained accent. Refine later; keep tokens here. */
+@theme {
+  --color-paper: #fafaf7;
+  --color-surface: #ffffff;
+  --color-ink: #1f2421;
+  --color-muted: #5f6661;
+  --color-line: #e3e2dc;
+  --color-accent: #4a6656;
+  --color-accent-strong: #3b5345;
+  --color-accent-soft: #e9efea;
+  --color-note: #f4f3ee;
+  --color-danger: #9f3a2c;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-paper);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-note disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-accent bg-accent text-white hover:bg-accent-strong;
+  }
+  .btn-danger {
+    @apply border-danger text-danger hover:bg-red-50;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1 text-xs;
+  }
+  .input {
+    @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted;
+  }
+  .card {
+    @apply rounded-lg border border-line bg-surface;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-ink;
+  }
+}
