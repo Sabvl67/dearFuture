@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { SiteFooter } from "@/components/SiteFooter";
 import { useStore } from "@/lib/store";
 
 export const STEPS = [
@@ -9,6 +10,7 @@ export const STEPS = [
   { href: "/themes/", label: "Themes" },
   { href: "/board/", label: "Board" },
   { href: "/finish/", label: "Download" },
+  { href: "/blueprint/", label: "Blueprint" },
 ];
 
 export function StudioShell({ children }: { children: React.ReactNode }) {
@@ -63,6 +65,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
         )}
         {status === "ready" && children}
       </main>
+      <SiteFooter className="mt-8" />
     </div>
   );
 }

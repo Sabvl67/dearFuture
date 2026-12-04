@@ -1,6 +1,6 @@
 // Shared data model. Every screen reads and writes these shapes.
 // Bump SCHEMA_VERSION when a stored shape changes, and add a migration in db.ts and backup.ts.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type ID = string;
 
@@ -12,7 +12,38 @@ export interface Project {
   period: string;
   createdAt: number;
   updatedAt: number;
+  /** Optional reflection answers for the Vision Blueprint. Added in schema version 2. */
+  reflection: Reflection;
 }
+
+/** Free-text answers. An empty string means "not specified", never a guess. */
+export interface Reflection {
+  vision: string;
+  motivations: string;
+  situation: string;
+  constraints: string;
+  priorities: string;
+  questions: string;
+}
+
+export const REFLECTION_KEYS = [
+  "vision",
+  "motivations",
+  "situation",
+  "constraints",
+  "priorities",
+  "questions",
+] as const;
+export const REFLECTION_MAX = 4000;
+
+export const emptyReflection = (): Reflection => ({
+  vision: "",
+  motivations: "",
+  situation: "",
+  constraints: "",
+  priorities: "",
+  questions: "",
+});
 
 interface BasketItemBase {
   id: ID;

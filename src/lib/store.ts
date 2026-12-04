@@ -14,7 +14,10 @@ import {
   type ImageItem,
   type Orientation,
   type PageSize,
+  emptyReflection,
+  REFLECTION_MAX,
   type Project,
+  type Reflection,
   type StoredBlob,
   type TemplateId,
   type Theme,
@@ -47,6 +50,7 @@ interface State {
 
   init: () => Promise<void>;
   updateProject: (patch: Partial<Pick<Project, "title" | "period">>) => Promise<void>;
+  updateReflection: (patch: Partial<Reflection>) => Promise<void>;
 
   addFiles: (files: File[], onProgress?: ProgressFn) => Promise<AddFilesResult>;
   addNote: (text: string) => Promise<void>;
@@ -83,6 +87,7 @@ function newProject(): Project {
     period: String(year),
     createdAt: t,
     updatedAt: t,
+    reflection: emptyReflection(),
   };
 }
 
@@ -168,6 +173,18 @@ export const useStore = create<State>()((set, get) => {
       const p = get().project;
       if (!p) return;
       const next = { ...p, ...patch, updatedAt: now() };
+      set({ project: next });
+      await getDB().projects.put(next);
+    },
+
+    updateReflection: async (patch) => {
+      const p = get().project;
+      if (!p) return;
+      const reflection = { ...emptyReflection(), ...p.reflection };
+      for (const [key, value] of Object.entries(patch) as [keyof Reflection, string][]) {
+        reflection[key] = value.slice(0, REFLECTION_MAX);
+      }
+      const next = { ...p, reflection, updatedAt: now() };
       set({ project: next });
       await getDB().projects.put(next);
     },

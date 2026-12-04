@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { BackupError, backupFileName, buildBackupBlob, parseBackup, type ProjectData } from "./backup";
-import { SCHEMA_VERSION } from "./types";
+import { emptyReflection, SCHEMA_VERSION } from "./types";
 import { validateFile } from "./images";
 
 const data: ProjectData = {
-  project: { id: "p1", schemaVersion: 1, title: "My 2027 vision", period: "2027", createdAt: 1, updatedAt: 2 },
+  project: {
+    id: "p1",
+    schemaVersion: SCHEMA_VERSION,
+    title: "My 2027 vision",
+    period: "2027",
+    createdAt: 1,
+    updatedAt: 2,
+    reflection: { ...emptyReflection(), vision: "Calmer, more outside", constraints: "5 hours a week" },
+  },
   items: [
     {
       id: "i1",
@@ -62,6 +70,24 @@ describe("backup round trip", () => {
     expect(back.items[1]!.themeIds).toEqual(["t1"]);
     expect(back.boards[0]!.slots[1]!.itemId).toBeNull();
     expect(Buffer.from(back.images.i2!.data, "base64")).toEqual(Buffer.from([1, 2, 3]));
+  });
+
+  it("keeps reflection answers", async () => {
+    const back = parseBackup(await buildBackupBlob(data, images).text());
+    expect(back.project.reflection).toEqual({
+      ...emptyReflection(),
+      vision: "Calmer, more outside",
+      constraints: "5 hours a week",
+    });
+  });
+
+  it("upgrades a version 1 backup with an empty reflection", async () => {
+    const f = JSON.parse(await buildBackupBlob(data, images).text());
+    f.schemaVersion = 1;
+    delete f.project.reflection;
+    const back = parseBackup(JSON.stringify(f));
+    expect(back.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(back.project.reflection).toEqual(emptyReflection());
   });
 
   it("works with no images", async () => {
