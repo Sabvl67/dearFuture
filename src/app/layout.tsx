@@ -1,10 +1,26 @@
 import type { Metadata, Viewport } from "next";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
+const defaultTitle = "Dear Future | Make a vision board from your own photos";
+
 export const metadata: Metadata = {
-  title: "Dear Future | Make a vision board from your own photos",
-  description:
-    "Collect your photos and notes, group them into themes, and download a printable vision board. Free, no account, and your files stay in your browser.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: defaultTitle, template: "%s | Dear Future" },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: defaultTitle,
+    description: SITE_DESCRIPTION,
+    locale: "en",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: defaultTitle,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#fafaf7", width: "device-width", initialScale: 1 };
