@@ -39,6 +39,10 @@ export default function PrivacyPage() {
         copies, your notes, theme names and board layouts. This data is not sent to us or to anyone else.
       </p>
       <p>
+        If you turn the sound effects off, that choice is saved in the same browser storage (localStorage) so it stays
+        off next time. The sounds are made in your browser, with no audio files loaded from anywhere else.
+      </p>
+      <p>
         Because it lives only in your browser, anyone who uses the same browser profile on your device can see it. You
         can delete it at any time with <strong>Start over</strong> on the <Link href="/finish/">Download page</Link>, or
         by clearing this site&apos;s data in your browser settings. Browsers can also clear it on their own when space
@@ -47,9 +51,10 @@ export default function PrivacyPage() {
 
       <h2>Files you download</h2>
       <p>
-        The PDF of your board and the backup file are created in your browser and saved to your device. The backup file
-        contains your original photos and notes. Treat it like any other private file, and be careful who you share it
-        with.
+        The PDF of your board, the page images, the flip-through video and the backup file are created in your browser
+        and saved to your device. Nothing is uploaded when you make them. If you share an image or video to another app,
+        such as TikTok, that app&apos;s own privacy policy applies to what you post. The backup file contains your
+        original photos and notes. Treat it like any other private file, and be careful who you share it with.
       </p>
 
       <h2>What our hosting provider sees</h2>
