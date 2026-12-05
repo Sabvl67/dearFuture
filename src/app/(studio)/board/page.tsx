@@ -544,7 +544,7 @@ export default function BoardPage() {
 
       <StepFooter
         back={{ href: "/themes/", label: "Back to themes" }}
-        next={{ href: "/finish/", label: "Next: download" }}
+        next={{ href: "/journal/", label: "Next: flip through your journal" }}
       />
     </div>
   );
