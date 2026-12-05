@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { SiteFooter } from "@/components/SiteFooter";
+import { SoundToggle } from "@/components/SoundToggle";
 import { useStore } from "@/lib/store";
 
 export const STEPS = [
@@ -33,7 +34,11 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="font-serif text-lg">
             Dear Future
           </Link>
-          <nav aria-label="Steps" className="-mx-4 w-full overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:flex-1 sm:px-0">
+          <SoundToggle />
+          <nav
+            aria-label="Steps"
+            className="order-last -mx-4 w-full overflow-x-auto px-4 sm:order-none sm:mx-0 sm:w-auto sm:flex-1 sm:px-0"
+          >
             <ol className="flex gap-1">
               {STEPS.map((s, i) => (
                 <li key={s.href}>
@@ -74,13 +79,18 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
 export function StepFooter({
   back,
   next,
+  sticky = true,
 }: {
   back?: { href: string; label: string };
   next?: { href: string; label: string };
+  /** Turn off on pages that have their own sticky bar on phones. */
+  sticky?: boolean;
 }) {
   return (
     // Sticky on phones so the next step is always one tap away.
-    <div className="sticky bottom-0 z-20 -mx-4 mt-10 flex items-center justify-between gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:backdrop-blur-none">
+    <div
+      className={`${sticky ? "sticky" : "relative"} bottom-0 z-20 -mx-4 mt-10 flex items-center justify-between gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:backdrop-blur-none`}
+    >
       {back ? (
         <Link href={back.href} className="btn">
           {back.label}

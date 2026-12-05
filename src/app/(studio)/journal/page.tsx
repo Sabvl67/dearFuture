@@ -1,17 +1,20 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FlipBook, type FlipBookHandle } from "@/components/FlipBook";
 import { JournalBackCover, JournalCover } from "@/components/JournalCover";
 import { JournalPageView } from "@/components/JournalPageView";
 import { StepFooter } from "@/components/StudioShell";
 import { download } from "@/lib/download";
+import { canRecordVideo, recordFlipVideo, videoDuration, videoExtension } from "@/lib/flipVideo";
 import { pageDims } from "@/lib/layout";
 import { canShareFiles, downscaleForExport, fitToPhone, pageFileNames, renderToPng, zipFiles } from "@/lib/pageImages";
+import { playSound, startSoundCapture, stopSoundCapture, useSoundOn } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 import type { ID } from "@/lib/types";
 
 type Format = "phone" | "page";
+const noSubscribe = () => () => {};
 const EXPORT_WIDTH = 1200; // CSS px for the captured page; pixel ratio adds detail on top
 
 export default function JournalPage() {
@@ -50,11 +53,10 @@ export default function JournalPage() {
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
-  async function makeImages() {
-    if (!board) return;
-    setError(null);
-    setFiles([]);
-    setWorking("Getting your photos ready…");
+  /** Draws the cover and every page as PNGs, using full-size photos. */
+  async function renderFaces(pixelRatio: number, onStep: (text: string) => void): Promise<Blob[]> {
+    if (!board) return [];
+    onStep("Getting your photos ready…");
     const urls: string[] = [];
     try {
       const srcs: Record<ID, string> = { ...thumbs };
@@ -68,13 +70,27 @@ export default function JournalPage() {
         srcs[id] = url;
       }
       const faces: ReactNode[] = [cover, ...Array.from({ length: pageCount }, (_, i) => renderPage(i, srcs))];
-      const names = pageFileNames(title, faces.length);
-      const out: File[] = [];
       const height = Math.round(EXPORT_WIDTH / aspect);
+      const out: Blob[] = [];
       for (const [i, face] of faces.entries()) {
-        setWorking(`Making image ${i + 1} of ${faces.length}…`);
-        let blob = await renderToPng(face, EXPORT_WIDTH, height, format === "phone" ? 1.5 : 2.5);
-        if (format === "phone") blob = await fitToPhone(blob);
+        onStep(`Drawing page ${i + 1} of ${faces.length}…`);
+        out.push(await renderToPng(face, EXPORT_WIDTH, height, pixelRatio));
+      }
+      return out;
+    } finally {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    }
+  }
+
+  async function makeImages() {
+    setError(null);
+    setFiles([]);
+    try {
+      const blobs = await renderFaces(format === "phone" ? 1.5 : 2.5, setWorking);
+      const names = pageFileNames(title, blobs.length);
+      const out: File[] = [];
+      for (const [i, png] of blobs.entries()) {
+        const blob = format === "phone" ? await fitToPhone(png) : png;
         out.push(new File([blob], names[i]!, { type: "image/png" }));
       }
       setFiles(out);
@@ -83,8 +99,62 @@ export default function JournalPage() {
       console.error(err);
       setWorking(null);
       setError("The images couldn't be made. Try again, or try another browser.");
+    }
+  }
+
+  // Flip-through video
+  const soundOn = useSoundOn();
+  const videoSupported = useSyncExternalStore<boolean | null>(noSubscribe, canRecordVideo, () => null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stopRef = useRef<AbortController | null>(null);
+  const [recording, setRecording] = useState<string | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const videoUrl = useMemo(() => (video ? URL.createObjectURL(video) : null), [video]);
+  useEffect(() => () => void (videoUrl && URL.revokeObjectURL(videoUrl)), [videoUrl]);
+  const seconds = Math.round(videoDuration(pageCount + 1));
+
+  async function makeVideo() {
+    setVideoError(null);
+    setVideo(null);
+    const stop = new AbortController();
+    stopRef.current = stop;
+    let bitmaps: ImageBitmap[] = [];
+    try {
+      const blobs = await renderFaces(1, setRecording);
+      if (stop.signal.aborted) return;
+      bitmaps = await Promise.all(blobs.map((b) => createImageBitmap(b)));
+      setRecording("Recording…");
+      const audio = startSoundCapture();
+      const blob = await recordFlipVideo({
+        faces: bitmaps,
+        canvas: canvasRef.current!,
+        audio,
+        onTurn: () => playSound("flip"),
+        onProgress: (f) => setRecording(`Recording… ${Math.round(f * 100)}%`),
+        signal: stop.signal,
+      });
+      const name = pageFileNames(title, 1)[0]!.replace(/-01-cover\.png$/, `-flip-through.${videoExtension(blob.type)}`);
+      setVideo(new File([blob], name, { type: blob.type }));
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        console.error(err);
+        setVideoError("The video couldn't be recorded. Try again, or save the pages as images instead.");
+      }
     } finally {
-      urls.forEach((u) => URL.revokeObjectURL(u));
+      stopSoundCapture();
+      bitmaps.forEach((b) => b.close());
+      stopRef.current = null;
+      setRecording(null);
+    }
+  }
+
+  async function shareVideo() {
+    if (!video) return;
+    try {
+      await navigator.share({ files: [video], title: title || "My journal" });
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") setVideoError("Sharing didn't work here. Use Download instead.");
     }
   }
 
@@ -123,11 +193,12 @@ export default function JournalPage() {
         <div>
           <h1 className="font-serif text-3xl">Your journal</h1>
           <p className="mt-2 max-w-2xl text-muted">
-            Swipe or drag a page to turn it. On a keyboard, use the left and right arrow keys.
+            Click or tap a page to turn it, or drag it to turn it slowly. On a keyboard, use the left and right arrow
+            keys.
           </p>
         </div>
-        <a href="#save" className="btn btn-primary hidden md:inline-flex">
-          Save pages as images
+        <a href="#video" className="btn btn-primary hidden md:inline-flex">
+          Make a TikTok video
         </a>
       </div>
 
@@ -153,6 +224,92 @@ export default function JournalPage() {
       </div>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-2">
+        <section id="video" className="card scroll-mt-6 p-6 lg:col-span-2" aria-labelledby="video-heading">
+          <div className="flex flex-col gap-6 sm:flex-row">
+            <div className="flex-1">
+              <h2 id="video-heading" className="font-serif text-xl">
+                Flip-through video for TikTok
+              </h2>
+              <p className="mt-2 text-sm text-muted">
+                A 1080 x 1920 video of your journal turning from the cover to the last page, about {seconds} seconds
+                long. It plays here while it records, so keep this tab open until it finishes. The video is made on your
+                device and nothing is uploaded.
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                {soundOn
+                  ? "Page-turn sounds are included. Turn Sound off at the top of the page for a silent video you can add music to in TikTok."
+                  : "Sound is off, so the video is silent. You can add music in TikTok."}
+              </p>
+              {videoSupported === false ? (
+                <p className="mt-4 text-sm">
+                  This browser can&apos;t record video.{" "}
+                  <a href="#save" className="underline">
+                    Save the pages as images
+                  </a>{" "}
+                  instead and post them as a TikTok photo carousel.
+                </p>
+              ) : recording ? (
+                <button type="button" className="btn mt-4" onClick={() => stopRef.current?.abort()}>
+                  Stop recording
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary mt-4"
+                  onClick={() => void makeVideo()}
+                  disabled={videoSupported === null || working !== null}
+                >
+                  {video ? "Record again" : "Record flip-through video"}
+                </button>
+              )}
+              <p className="mt-2 text-sm text-muted" role="status">
+                {recording}
+              </p>
+              {videoError && (
+                <p className="mt-2 text-sm text-danger" role="alert">
+                  {videoError}
+                </p>
+              )}
+              {video && !recording && (
+                <div className="mt-4 border-t border-line pt-4">
+                  <p className="text-sm">Your video is ready.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {canShareFiles([video]) && (
+                      <button type="button" className="btn btn-primary" onClick={() => void shareVideo()}>
+                        Share to TikTok or save
+                      </button>
+                    )}
+                    <button type="button" className="btn" onClick={() => download(video, video.name)}>
+                      Download video
+                    </button>
+                  </div>
+                  <p className="mt-3 text-xs text-muted">
+                    To post it, open TikTok, tap the plus button, then Upload, and pick the video.
+                  </p>
+                </div>
+              )}
+            </div>
+            <div className="w-40 shrink-0 self-center sm:w-44">
+              <canvas
+                ref={canvasRef}
+                width={1080}
+                height={1920}
+                aria-hidden="true"
+                className={`aspect-[9/16] w-full rounded border border-line bg-paper ${recording?.startsWith("Recording") ? "" : "hidden"}`}
+              />
+              {videoUrl && !recording && (
+                <video
+                  src={videoUrl}
+                  controls
+                  playsInline
+                  className="aspect-[9/16] w-full rounded border border-line bg-paper"
+                  aria-label="Your flip-through video"
+                />
+              )}
+            </div>
+          </div>
+        </section>
+
         <section className="card p-6" aria-labelledby="cover-heading">
           <h2 id="cover-heading" className="font-serif text-xl">
             Cover
@@ -278,6 +435,7 @@ export default function JournalPage() {
       <StepFooter
         back={{ href: "/board/", label: "Back to board" }}
         next={{ href: "/finish/", label: "Next: download PDF and backup" }}
+        sticky={false}
       />
 
       {/* Sticky controls on phones */}
@@ -289,8 +447,8 @@ export default function JournalPage() {
           Next
         </button>
         <span className="flex-1 truncate text-center text-xs text-muted">{pos.label}</span>
-        <a href="#save" className="btn btn-primary btn-sm">
-          Save as images
+        <a href="#video" className="btn btn-primary btn-sm">
+          Make a video
         </a>
       </div>
     </div>

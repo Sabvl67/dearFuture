@@ -17,10 +17,12 @@ import {
   easeOut,
   maxTurned,
   positionLabel,
+  tapDirection,
   visibleFaces,
   type BookMode,
   type Face,
 } from "@/lib/flipbook";
+import { playSound, unlockAudio } from "@/lib/sound";
 
 export interface FlipBookHandle {
   next: () => void;
@@ -151,6 +153,7 @@ export function FlipBook({
     (dir: Dir) => {
       const m = begin(dir);
       if (!m) return;
+      playSound("flip");
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       finish(m, 1, reduce ? 0 : FLIP_MS, easeInOut);
     },
@@ -174,16 +177,26 @@ export function FlipBook({
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
-  // Drag or swipe to turn. A tap on the right half goes forward, on the left half back.
+  // Click or tap a page to turn it (see tapDirection), or drag and swipe to turn it by hand.
   const gesture = useRef<{ x: number; t: number; id: number; m: Motion | null } | null>(null);
+  const [hover, setHover] = useState<Dir | null>(null);
+  const dirAt = (e: React.PointerEvent) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return tapDirection(leaves, turned, mode, (e.clientX - box.left) / box.width);
+  };
 
   function onPointerDown(e: React.PointerEvent) {
+    unlockAudio();
     if (motion.current || e.button !== 0) return;
     gesture.current = { x: e.clientX, t: performance.now(), id: e.pointerId, m: null };
   }
 
   function onPointerMove(e: React.PointerEvent) {
     const g = gesture.current;
+    if (e.pointerType === "mouse") {
+      const d = g?.m || motion.current ? null : dirAt(e);
+      if (d !== hover) setHover(d);
+    }
     if (!g || g.id !== e.pointerId || !size) return;
     const dx = e.clientX - g.x;
     if (!g.m) {
@@ -206,14 +219,15 @@ export function FlipBook({
     if (!g || g.id !== e.pointerId) return;
     if (!g.m) {
       if (e.type !== "pointerup") return;
-      const box = e.currentTarget.getBoundingClientRect();
-      flip(e.clientX > box.left + box.width / 2 ? "next" : "prev");
+      const d = dirAt(e);
+      if (d) flip(d);
       return;
     }
     const dx = e.clientX - g.x;
     const speed = Math.abs(dx) / Math.max(1, performance.now() - g.t); // px per ms
     const done = e.type === "pointerup" && (g.m.progress > 0.35 || speed > 0.5);
     const left = done ? 1 - g.m.progress : g.m.progress;
+    if (done) playSound("flip");
     finish(g.m, done ? 1 : 0, Math.max(120, FLIP_MS * 0.7 * left), easeOut);
   }
 
@@ -240,12 +254,13 @@ export function FlipBook({
           role="region"
           aria-roledescription="book"
           aria-label={label}
-          className="relative mx-auto touch-pan-y select-none"
+          className="relative mx-auto cursor-pointer touch-pan-y select-none"
           style={{ width: mode === "spread" ? size.leafW * 2 : size.leafW, height: size.leafH }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          onPointerLeave={() => setHover(null)}
         >
           <p className="sr-only" aria-live="polite">
             {posLabel}
@@ -293,12 +308,47 @@ export function FlipBook({
                 </div>
               );
             })}
+            <CornerHint side="right" show={hover === "next"} size={size} single={mode === "single"} />
+            <CornerHint side="left" show={hover === "prev"} size={size} single={mode === "single"} />
           </div>
         </div>
       ) : (
         <div style={{ height: 400 }} />
       )}
     </div>
+  );
+}
+
+/** A folded-back page corner that shows which way a click will turn the page. Mouse only. */
+function CornerHint({
+  side,
+  show,
+  size,
+  single,
+}: {
+  side: "left" | "right";
+  show: boolean;
+  size: ReturnType<typeof bookSize>;
+  single: boolean;
+}) {
+  const s = Math.max(18, Math.round(size.paperW * 0.07));
+  // In phone mode there is only one page, so both hints sit on it.
+  const inset = single && side === "left" ? 0 : size.margin;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute transition-opacity duration-150"
+      style={{
+        zIndex: 1000,
+        bottom: size.margin,
+        [side]: inset,
+        width: s,
+        height: s,
+        opacity: show ? 1 : 0,
+        background: `linear-gradient(${side === "right" ? "to top left" : "to top right"}, transparent 50%, #f3f1ec 50%)`,
+        filter: "drop-shadow(0 -1px 2px rgb(0 0 0 / 0.18))",
+      }}
+    />
   );
 }
 

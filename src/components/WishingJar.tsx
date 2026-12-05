@@ -3,6 +3,7 @@
 // Shown in place of the plain progress text, only for a project's first photo upload.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { dropInterval, paperSpot } from "@/lib/jar";
+import { playSound } from "@/lib/sound";
 
 const FALL_MS = 900;
 const SEAL_MS = 1600;
@@ -40,9 +41,21 @@ export function WishingJar({ total, done, finished, onClosed }: Props) {
   // Release papers one at a time so a fast batch still reads as papers dropping in.
   useEffect(() => {
     if (released >= target) return;
-    const t = setTimeout(() => setReleased((r) => r + 1), reduced.current ? 0 : dropInterval(total));
+    const t = setTimeout(
+      () => {
+        setReleased((r) => r + 1);
+        // The paper lands about 80% of the way through its fall.
+        playSound("drop", reduced.current ? 0 : (FALL_MS * 0.8) / 1000);
+      },
+      reduced.current ? 0 : dropInterval(total),
+    );
     return () => clearTimeout(t);
   }, [released, target, total]);
+
+  // The lid lands 70% of the way through its 700 ms drop (see wish-seal in globals.css).
+  useEffect(() => {
+    if (phase === "sealed") playSound("pop", reduced.current ? 0 : 0.49);
+  }, [phase]);
 
   // When the batch is done and the last paper has landed, put the lid on, then fade out.
   useEffect(() => {

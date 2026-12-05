@@ -96,3 +96,15 @@ export function bookSize(availW: number, availH: number, aspect: number, mode: B
 
 export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 export const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+/**
+ * Which way a click or tap on the book turns it. `x` is where it landed across the book's box, 0 to 1.
+ * A closed book always opens toward its pages. On a phone (one page), the left third goes back, like a story.
+ */
+export function tapDirection(leaves: Leaf[], turned: number, mode: BookMode, x: number): "next" | "prev" | null {
+  const limit = maxTurned(leaves, mode);
+  if (limit === 0) return null;
+  if (turned <= 0) return "next";
+  if (turned >= limit) return "prev";
+  return x < (mode === "spread" ? 0.5 : 1 / 3) ? "prev" : "next";
+}

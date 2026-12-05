@@ -12,6 +12,7 @@ import {
   updateElement,
 } from "@/lib/journal";
 import { cardAlt } from "@/lib/stationery";
+import { playSound } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 import type { BasketItem, Board, CanvasElement, ID, JournalPage } from "@/lib/types";
 
@@ -99,6 +100,7 @@ export function JournalEditor({ board, page, byId, thumbs, selectedId, onSelect,
       // Ignore tiny jitters so a tap selects without nudging.
       if (!g.moved && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 3) return;
       g.moved = true;
+      playSound("rustle");
       let x = el.x + dx;
       let y = el.y + dy;
       if (snapOn) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookShift, bookSize, buildLeaves, maxTurned, positionLabel, visibleFaces } from "./flipbook";
+import { bookShift, bookSize, buildLeaves, maxTurned, positionLabel, tapDirection, visibleFaces } from "./flipbook";
 
 describe("buildLeaves", () => {
   it("pairs faces into leaves in spread mode, padding an odd page count", () => {
@@ -43,5 +43,30 @@ describe("bookSize", () => {
     expect(s.leafH).toBeLessThanOrEqual(501);
     expect(s.leafW * 2).toBeLessThanOrEqual(1000);
     expect(Math.abs(s.paperW / s.paperH - 612 / 792)).toBeLessThan(0.01);
+  });
+});
+
+describe("tapDirection", () => {
+  const spread = buildLeaves(4, "spread");
+  const single = buildLeaves(4, "single");
+
+  it("opens a closed book wherever it is tapped", () => {
+    expect(tapDirection(spread, 0, "spread", 0.1)).toBe("next");
+    expect(tapDirection(single, 0, "single", 0.1)).toBe("next");
+  });
+
+  it("closes from the back cover wherever it is tapped", () => {
+    expect(tapDirection(spread, maxTurned(spread, "spread"), "spread", 0.9)).toBe("prev");
+    expect(tapDirection(single, maxTurned(single, "single"), "single", 0.9)).toBe("prev");
+  });
+
+  it("goes back on the left page and forward on the right page of a spread", () => {
+    expect(tapDirection(spread, 2, "spread", 0.3)).toBe("prev");
+    expect(tapDirection(spread, 2, "spread", 0.7)).toBe("next");
+  });
+
+  it("uses the left third to go back on a phone", () => {
+    expect(tapDirection(single, 2, "single", 0.25)).toBe("prev");
+    expect(tapDirection(single, 2, "single", 0.4)).toBe("next");
   });
 });
