@@ -19,6 +19,7 @@ import {
   removePage,
   reorderElement,
   resizeJournal,
+  setBackground,
   todoLines,
   updateElement,
 } from "./journal";
@@ -239,5 +240,17 @@ describe("migrateBoardV2", () => {
     expect(b.pages[0]!.elements).toHaveLength(2);
     expect(b.pages[0]!.elements[0]).toMatchObject({ kind: "item", itemId: "p1", x: 0.1, y: 0.2, rotation: 0 });
     expect(b.pages[0]!.elements[1]).toMatchObject({ kind: "text", style: "heading", text: "Old board" });
+  });
+});
+
+describe("page backgrounds", () => {
+  const mesh = { kind: "mesh" as const, colors: ["#ffffff", "#eeeeee", "#dddddd", "#cccccc", "#bbbbbb"], seed: 3 };
+  it("sets one page or every page, and new pages inherit it", () => {
+    const b = addPage(journal(1), id);
+    const one = setBackground(b, b.pages[0]!.id, mesh);
+    expect(one.pages.map((p) => p.background)).toEqual([mesh, null]);
+    const all = setBackground(one, null, mesh);
+    expect(all.pages.every((p) => p.background === mesh)).toBe(true);
+    expect(addPage(one, id, 0).pages[1]!.background).toEqual(mesh);
   });
 });

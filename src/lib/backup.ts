@@ -1,4 +1,5 @@
 // Portable project backup as one JSON file. Browser storage can be wiped, so this is the safety net.
+import { isHex, MESH_COLORS } from "./backgrounds";
 import { ACCEPTED_TYPES } from "./images";
 import { newId } from "./ids";
 import { isLegacyBoard, migrateBoardV2, PAPER_COLOR_IDS, PAPERS, TEXT_STYLES } from "./journal";
@@ -14,6 +15,7 @@ import {
   type CanvasElement,
   type JournalPage,
   type LegacyBoardV2,
+  type MeshBackground,
   type Project,
   type Reflection,
   type Theme,
@@ -205,12 +207,22 @@ function checkElement(v: unknown): CanvasElement | null {
   }
 }
 
+/** A broken or unknown background falls back to plain paper rather than failing the whole restore. */
+function checkBackground(v: unknown): MeshBackground | null {
+  if (!isObj(v) || v.kind !== "mesh" || !Array.isArray(v.colors)) return null;
+  const colors = v.colors.filter(isHex).slice(0, MESH_COLORS);
+  if (colors.length !== MESH_COLORS) return null;
+  const seed = isNum(v.seed) ? Math.abs(Math.floor(v.seed)) % 0x7fffffff : 1;
+  return { kind: "mesh", colors: colors.map((c) => c.toLowerCase()), seed };
+}
+
 function checkPage(v: unknown): JournalPage {
   if (!isObj(v) || !isStr(v.id) || !Array.isArray(v.elements)) throw damaged();
   const paper = PAPERS.some((p) => p.id === v.paper) ? (v.paper as JournalPage["paper"]) : "plain";
   return {
     id: v.id,
     paper,
+    background: checkBackground(v.background),
     elements: v.elements.map(checkElement).filter((e): e is CanvasElement => e !== null),
   };
 }

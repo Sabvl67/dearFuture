@@ -65,6 +65,23 @@ export class DearFutureDB extends Dexie {
             p.schemaVersion = 4;
           });
       });
+    // Schema 5: journal pages gain a background. Existing pages keep plain paper.
+    this.version(5)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx
+          .table("boards")
+          .toCollection()
+          .modify((b: Board) => {
+            b.pages = b.pages.map((p) => ({ ...p, background: p.background ?? null }));
+          });
+        await tx
+          .table("projects")
+          .toCollection()
+          .modify((p: Project) => {
+            p.schemaVersion = 5;
+          });
+      });
   }
 }
 

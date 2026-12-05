@@ -1,7 +1,7 @@
 // Shared data model. Every screen reads and writes these shapes.
 // Bump SCHEMA_VERSION when a stored shape changes, and add a migration in db.ts and backup.ts.
 import type { CardFields } from "./stationery";
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export type ID = string;
 
@@ -155,9 +155,19 @@ export type CardElement = ElementBase & { kind: "card" } & CardFields;
 export type CanvasElement = ItemElement | TextElement | StickerElement | CardElement;
 export type ElementKind = CanvasElement["kind"];
 
+/** A soft mesh gradient behind the page. Colors are #rrggbb: the base first, then four blobs. */
+export interface MeshBackground {
+  kind: "mesh";
+  colors: string[];
+  /** Picks the blob layout. Same seed, same look on screen and in the PDF. */
+  seed: number;
+}
+
 export interface JournalPage {
   id: ID;
   paper: Paper;
+  /** Null means plain journal paper. Added in schema version 5. */
+  background: MeshBackground | null;
   /** Array order is layer order: the last element is on top. */
   elements: CanvasElement[];
 }
