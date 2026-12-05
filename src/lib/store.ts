@@ -56,6 +56,8 @@ interface State {
   init: () => Promise<void>;
   updateProject: (patch: Partial<Pick<Project, "title" | "period">>) => Promise<void>;
   updateReflection: (patch: Partial<Reflection>) => Promise<void>;
+  /** Record that the first-upload wishing jar has played, so it never plays again for this project. */
+  markJarPlayed: () => Promise<void>;
 
   addFiles: (files: File[], onProgress?: ProgressFn) => Promise<AddFilesResult>;
   addNote: (text: string) => Promise<void>;
@@ -103,6 +105,7 @@ function newProject(): Project {
     createdAt: t,
     updatedAt: t,
     reflection: emptyReflection(),
+    jarPlayedAt: null,
   };
 }
 
@@ -202,6 +205,14 @@ export const useStore = create<State>()((set, get) => {
         reflection[key] = value.slice(0, REFLECTION_MAX);
       }
       const next = { ...p, reflection, updatedAt: now() };
+      set({ project: next });
+      await getDB().projects.put(next);
+    },
+
+    markJarPlayed: async () => {
+      const p = get().project;
+      if (!p || p.jarPlayedAt) return;
+      const next = { ...p, jarPlayedAt: now() };
       set({ project: next });
       await getDB().projects.put(next);
     },

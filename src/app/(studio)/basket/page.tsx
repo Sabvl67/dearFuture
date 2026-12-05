@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ItemPreview } from "@/components/ItemPreview";
 import { ProgressBar } from "@/components/ProgressBar";
 import { StepFooter } from "@/components/StudioShell";
+import { WishingJar } from "@/components/WishingJar";
 import { ACCEPT_ATTR, MAX_ITEMS } from "@/lib/images";
 import { useStore } from "@/lib/store";
 
@@ -14,9 +15,12 @@ export default function BasketPage() {
   const updateItem = useStore((s) => s.updateItem);
   const removeItem = useStore((s) => s.removeItem);
   const moveItem = useStore((s) => s.moveItem);
+  const markJarPlayed = useStore((s) => s.markJarPlayed);
 
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number; note?: string } | null>(null);
+  // The wishing jar replaces the progress text on a project's first photo upload only.
+  const [jar, setJar] = useState<{ done: number; total: number; finished: boolean } | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -36,22 +40,40 @@ export default function BasketPage() {
     if (!list || !list.length) return;
     const files = Array.from(list);
     setMessages([]);
-    setProgress({ done: 0, total: files.length });
+    const firstUpload = !useStore.getState().project?.jarPlayedAt;
+    if (firstUpload) setJar({ done: 0, total: files.length, finished: false });
+    else setProgress({ done: 0, total: files.length });
     let result;
     try {
-      result = await addFiles(files, (done, total, note) => setProgress({ done, total, note }));
+      result = await addFiles(files, (done, total, note) =>
+        firstUpload ? setJar((j) => j && { ...j, done }) : setProgress({ done, total, note }),
+      );
     } catch (err) {
       console.error(err);
       result = { added: 0, errors: ["Something went wrong while adding photos. Reload the page and try again."] };
     } finally {
       setProgress(null);
     }
+    if (firstUpload) {
+      if (result.added) {
+        void markJarPlayed();
+        setJar((j) => j && { ...j, done: files.length, finished: true });
+      } else {
+        setJar(null);
+      }
+    }
     const summary = result.added ? [`Added ${result.added} photo${result.added === 1 ? "" : "s"}.`] : [];
     setMessages([...summary, ...result.errors]);
     if (inputRef.current) inputRef.current.value = "";
   }
 
-  const busy = progress !== null;
+  const closeJar = useCallback(() => {
+    setJar(null);
+    // Hand focus to the new items so keyboard and screen reader users land on what was just added.
+    document.getElementById("items-heading")?.focus();
+  }, []);
+
+  const busy = progress !== null || jar !== null;
 
   return (
     <div>
@@ -139,7 +161,7 @@ export default function BasketPage() {
       </div>
 
       <section className="mt-8" aria-labelledby="items-heading">
-        <h2 id="items-heading" className="text-sm font-medium text-muted">
+        <h2 id="items-heading" tabIndex={-1} className="text-sm font-medium text-muted outline-none">
           {items.length} of {MAX_ITEMS} items
         </h2>
         {items.length === 0 ? (
@@ -213,6 +235,8 @@ export default function BasketPage() {
           </ul>
         )}
       </section>
+
+      {jar && <WishingJar total={jar.total} done={jar.done} finished={jar.finished} onClosed={closeJar} />}
 
       <StepFooter next={{ href: "/themes/", label: "Next: group into themes" }} />
     </div>

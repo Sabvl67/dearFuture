@@ -1,6 +1,6 @@
 // Shared data model. Every screen reads and writes these shapes.
 // Bump SCHEMA_VERSION when a stored shape changes, and add a migration in db.ts and backup.ts.
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type ID = string;
 
@@ -14,6 +14,8 @@ export interface Project {
   updatedAt: number;
   /** Optional reflection answers for the Vision Blueprint. Added in schema version 2. */
   reflection: Reflection;
+  /** When the wishing jar animation played for the first photo upload. Null until then. Added in schema version 4. */
+  jarPlayedAt: number | null;
 }
 
 /** Free-text answers. An empty string means "not specified", never a guess. */

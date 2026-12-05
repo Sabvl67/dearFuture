@@ -16,6 +16,7 @@ const project: Project = {
   createdAt: 1,
   updatedAt: 1,
   reflection: emptyReflection(),
+  jarPlayedAt: null,
 };
 
 const themes: Theme[] = [
