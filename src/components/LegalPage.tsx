@@ -7,7 +7,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
     <>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-3">
-          <Link href="/" className="font-serif text-lg">
+          <Link href="/" className="font-display text-lg">
             Dear Future
           </Link>
         </div>
@@ -26,7 +26,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
             </li>
           </ol>
         </nav>
-        <h1 className="mt-6 font-serif text-4xl">{title}</h1>
+        <h1 className="mt-6 font-display text-4xl">{title}</h1>
         <p className="mt-2 text-sm text-muted">Last updated {LEGAL_LAST_UPDATED}</p>
         {/* Remove once a lawyer has reviewed the text. */}
         <p role="note" className="mt-6 rounded-md border border-line bg-note px-4 py-3 text-sm">

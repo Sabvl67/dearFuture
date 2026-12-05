@@ -23,7 +23,7 @@ export default function ThemesPage() {
 
   return (
     <div>
-      <h1 className="font-serif text-3xl">Group into themes</h1>
+      <h1 className="font-display text-3xl">Group into themes</h1>
       <p className="mt-2 max-w-2xl text-muted">
         Make a theme for each part of life you want to focus on. Drag items into a theme, or use the menu under each
         item.
@@ -145,7 +145,7 @@ function Bucket({
             </label>
             <input
               id={`theme-${theme.id}`}
-              className="input font-serif text-base"
+              className="input font-display text-base"
               defaultValue={theme.name}
               key={theme.name}
               maxLength={80}
@@ -164,7 +164,7 @@ function Bucket({
             </button>
           </>
         ) : (
-          <h2 className="font-serif text-lg">{title}</h2>
+          <h2 className="font-display text-lg">{title}</h2>
         )}
       </div>
       <p className="mt-1 text-xs text-muted">

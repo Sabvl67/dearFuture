@@ -78,7 +78,7 @@ export default function BlueprintPage() {
 
   return (
     <div>
-      <h1 className="font-serif text-3xl">Vision Blueprint</h1>
+      <h1 className="font-display text-3xl">Vision Blueprint</h1>
       <p className="mt-2 max-w-2xl text-muted">
         A short Markdown file that sums up your themes, goals and context. Attach it in ChatGPT, Claude, Gemini or
         another AI assistant to get a reality check or a plan, without writing a prompt yourself. Every question here is
@@ -102,7 +102,7 @@ export default function BlueprintPage() {
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
         <div className="space-y-8">
           <section aria-labelledby="reflect-heading">
-            <h2 id="reflect-heading" className="font-serif text-xl">
+            <h2 id="reflect-heading" className="font-display text-xl">
               Reflect
             </h2>
             <p className="mt-1 text-sm text-muted">
@@ -133,7 +133,7 @@ export default function BlueprintPage() {
           </section>
 
           <section aria-labelledby="mode-heading">
-            <h2 id="mode-heading" className="font-serif text-xl">
+            <h2 id="mode-heading" className="font-display text-xl">
               What should the AI help with?
             </h2>
             <fieldset className="mt-3 space-y-2">
@@ -161,7 +161,7 @@ export default function BlueprintPage() {
           </section>
 
           <section aria-labelledby="include-heading">
-            <h2 id="include-heading" className="font-serif text-xl">
+            <h2 id="include-heading" className="font-display text-xl">
               What to include
             </h2>
             <p className="mt-1 text-sm text-muted">
@@ -196,10 +196,10 @@ export default function BlueprintPage() {
           </section>
         </div>
 
-        <div className="lg:sticky lg:top-4 lg:self-start">
+        <div className="lg:sticky lg:top-20 lg:self-start">
           <section aria-labelledby="preview-heading" className="card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="preview-heading" className="font-serif text-xl">
+              <h2 id="preview-heading" className="font-display text-xl">
                 Preview
               </h2>
               <div className="flex flex-wrap gap-2">
