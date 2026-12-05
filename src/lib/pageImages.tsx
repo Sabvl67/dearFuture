@@ -5,10 +5,10 @@ import { toBlob } from "html-to-image";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { drawBackdrop, drawWatermark, pageRect, PHONE_SIZE } from "./phoneCanvas";
 
 /** 9:16, the size TikTok and Instagram suggest for photo posts. */
-export const PHONE_SIZE = { w: 1080, h: 1920 };
-const PHONE_BG = "#fafaf7";
+export { PHONE_SIZE };
 const EXPORT_IMAGE_MAX = 2000;
 
 const isSafari = () =>
@@ -53,24 +53,24 @@ export async function renderToPng(node: ReactNode, width: number, height: number
   }
 }
 
-/** Center a page image on a 1080x1920 canvas with a soft shadow. */
-export async function fitToPhone(page: Blob): Promise<Blob> {
+/** Center a page image on a 1080x1920 canvas over the soft mesh backdrop, with a soft shadow. */
+export async function fitToPhone(page: Blob, opts: { watermark?: boolean } = {}): Promise<Blob> {
   const bmp = await createImageBitmap(page);
   const canvas = document.createElement("canvas");
   canvas.width = PHONE_SIZE.w;
   canvas.height = PHONE_SIZE.h;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = PHONE_BG;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawBackdrop(ctx, canvas.width, canvas.height);
   // Leave room top and bottom for the app's own buttons and caption.
-  const scale = Math.min((PHONE_SIZE.w - 2 * 72) / bmp.width, (PHONE_SIZE.h - 2 * 240) / bmp.height);
-  const w = Math.round(bmp.width * scale);
-  const h = Math.round(bmp.height * scale);
+  const r = pageRect(bmp.width / bmp.height);
+  ctx.save();
   ctx.shadowColor = "rgba(31, 36, 33, 0.18)";
   ctx.shadowBlur = 40;
   ctx.shadowOffsetY = 14;
-  ctx.drawImage(bmp, (PHONE_SIZE.w - w) / 2, (PHONE_SIZE.h - h) / 2, w, h);
+  ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
+  ctx.restore();
   bmp.close();
+  if (opts.watermark) drawWatermark(ctx, canvas.width, canvas.height);
   return canvasToPng(canvas);
 }
 

@@ -83,7 +83,7 @@ export default function BoardPage() {
   if (!board) {
     return items.length === 0 ? (
       <div>
-        <h1 className="font-serif text-3xl">Your journal</h1>
+        <h1 className="font-display text-3xl">Your journal</h1>
         <p className="mt-4 text-muted">Your basket is empty, so there is nothing to place yet.</p>
         <Link href="/basket/" className="btn btn-primary mt-6">
           Add photos to your basket
@@ -170,7 +170,7 @@ export default function BoardPage() {
 
   return (
     <div>
-      <h1 className="font-serif text-3xl">Your journal</h1>
+      <h1 className="font-display text-3xl">Your journal</h1>
       <p className="mt-2 max-w-2xl text-muted">
         Drag anything to move it. Use the handles to resize or tilt. Add notes, to-do lists and more photos whenever you
         like.

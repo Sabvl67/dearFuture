@@ -37,6 +37,13 @@ interface FlipBookProps {
   backCover: ReactNode;
   label: string;
   onPositionChange?: (state: { label: string; canPrev: boolean; canNext: boolean }) => void;
+  /** Called as a page starts to turn, e.g. to play a sound. */
+  onTurn?: (dir: Dir) => void;
+  /** Tallest the book may be, as a share of the window height. */
+  heightRatio?: number;
+  /** Tallest the book may be, in CSS px. */
+  maxHeight?: number;
+  className?: string;
   ref?: Ref<FlipBookHandle>;
 }
 
@@ -58,6 +65,10 @@ export function FlipBook({
   backCover,
   label,
   onPositionChange,
+  onTurn,
+  heightRatio = 0.66,
+  maxHeight = 960,
+  className = "py-6",
   ref,
 }: FlipBookProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -72,7 +83,7 @@ export function FlipBook({
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const measure = () => setAvail({ w: el.clientWidth, h: Math.min(window.innerHeight * 0.66, 960) });
+    const measure = () => setAvail({ w: el.clientWidth, h: Math.min(window.innerHeight * heightRatio, maxHeight) });
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -81,7 +92,7 @@ export function FlipBook({
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [heightRatio, maxHeight]);
 
   const mode: BookMode = avail && avail.w >= SPREAD_MIN_WIDTH ? "spread" : "single";
   const leaves = useMemo(() => buildLeaves(pageCount, mode), [pageCount, mode]);
@@ -142,9 +153,10 @@ export function FlipBook({
       const m = { leaf, dir, progress: 0 };
       motion.current = m;
       setActive(leaf);
+      onTurn?.(dir);
       return m;
     },
-    [turned, limit],
+    [turned, limit, onTurn],
   );
 
   const flip = useCallback(
@@ -174,7 +186,18 @@ export function FlipBook({
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
-  // Drag or swipe to turn. A tap on the right half goes forward, on the left half back.
+  /**
+   * Which way a tap turns. A closed book always opens or closes. When open, a tap on the right page goes
+   * forward and on the left page goes back. On a phone (one page) only the left edge goes back.
+   */
+  function tapDirection(x: number, box: DOMRect): Dir {
+    if (turned <= 0) return "next";
+    if (turned >= limit) return "prev";
+    if (mode === "spread") return x >= box.left + box.width / 2 ? "next" : "prev";
+    return x < box.left + box.width * 0.3 ? "prev" : "next";
+  }
+
+  // Drag or swipe to turn, or tap a page.
   const gesture = useRef<{ x: number; t: number; id: number; m: Motion | null } | null>(null);
 
   function onPointerDown(e: React.PointerEvent) {
@@ -206,8 +229,7 @@ export function FlipBook({
     if (!g || g.id !== e.pointerId) return;
     if (!g.m) {
       if (e.type !== "pointerup") return;
-      const box = e.currentTarget.getBoundingClientRect();
-      flip(e.clientX > box.left + box.width / 2 ? "next" : "prev");
+      flip(tapDirection(e.clientX, e.currentTarget.getBoundingClientRect()));
       return;
     }
     const dx = e.clientX - g.x;
@@ -234,18 +256,19 @@ export function FlipBook({
   };
 
   return (
-    <div ref={wrapRef} className="w-full overflow-hidden py-6">
+    <div ref={wrapRef} className={`w-full overflow-hidden ${className}`}>
       {size && size.paperW > 0 ? (
         <div
           role="region"
           aria-roledescription="book"
           aria-label={label}
-          className="relative mx-auto touch-pan-y select-none"
+          className="flip-book relative mx-auto cursor-pointer touch-pan-y select-none [&_img]:[-webkit-user-drag:none]"
           style={{ width: mode === "spread" ? size.leafW * 2 : size.leafW, height: size.leafH }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          onDragStart={(e) => e.preventDefault()}
         >
           <p className="sr-only" aria-live="polite">
             {posLabel}
@@ -365,6 +388,9 @@ function FaceView({
             className="pointer-events-none absolute inset-0"
             style={{ background: `linear-gradient(${toSpine}, rgb(0 0 0 / 0.10), rgb(0 0 0 / 0) 7%)` }}
           />
+          {!hidden && (
+            <div aria-hidden className={`page-curl ${side === "front" ? "page-curl-right" : "page-curl-left"}`} />
+          )}
         </div>
       )}
       {/* Shade that deepens as the page lifts */}
