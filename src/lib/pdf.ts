@@ -1,6 +1,7 @@
 // Printable PDF export with pdf-lib. Runs entirely in the browser. One PDF page per journal page.
 // Text is drawn to a canvas first so any language or emoji prints, which PDF standard fonts can't do.
-import { degrees, PDFDocument, rgb, type PDFPage } from "pdf-lib";
+import { degrees, PDFDocument, rgb, type PDFImage, type PDFPage } from "pdf-lib";
+import { MESH_RULE_OPACITY, MESH_RULE_RGB, paintMesh } from "./backgrounds";
 import { coverCrop } from "./images";
 import {
   INK,
@@ -18,7 +19,7 @@ import {
 } from "./journal";
 import { pageDims } from "./layout";
 import { cardSvg, svgDataUrl } from "./stationery";
-import type { BasketItem, Board, CanvasElement, ID, Paper, TextStyle } from "./types";
+import type { BasketItem, Board, CanvasElement, ID, JournalPage, MeshBackground, TextStyle } from "./types";
 
 const PRINT_PPI = 300;
 const MAX_IMAGE_PX = 2400; // keeps memory sane on phones while still printing well
@@ -160,22 +161,66 @@ async function renderSticker(src: string, wPt: number, hPt: number): Promise<Uin
   return canvasPng(canvas);
 }
 
-/** Draw the page ruling: dots, squares or lines, inside a small margin like a real notebook. */
-function drawPaper(page: PDFPage, paper: Paper, W: number, H: number) {
+/** Mesh backgrounds are smooth, so a modest raster prints cleanly and keeps the file small. */
+const MESH_PX = 900;
+
+async function renderMesh(bg: MeshBackground, W: number, H: number): Promise<Uint8Array> {
+  const canvas = document.createElement("canvas");
+  canvas.width = MESH_PX;
+  canvas.height = Math.round((MESH_PX * H) / W);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas is not available");
+  paintMesh(ctx, bg, canvas.width, canvas.height);
+  const blob = await new Promise<Blob>((res, rej) =>
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error("Render failed"))), "image/jpeg", 0.92),
+  );
+  canvas.width = canvas.height = 0;
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+/** Draw the page color or mesh, then the ruling: dots, squares or lines, inside a small margin like a real notebook. */
+async function drawPaper(
+  doc: PDFDocument,
+  page: PDFPage,
+  jp: JournalPage,
+  W: number,
+  H: number,
+  meshes: Map<string, PDFImage>,
+) {
   page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: hexToRgb(PAGE_COLOR) });
+  let opacity = 1;
+  let color = hexToRgb(RULE_COLOR);
+  if (jp.background) {
+    try {
+      // Pages that share a background share one embedded image.
+      const key = JSON.stringify(jp.background);
+      let img = meshes.get(key);
+      if (!img) {
+        img = await doc.embedJpg(await renderMesh(jp.background, W, H));
+        meshes.set(key, img);
+      }
+      page.drawImage(img, { x: 0, y: 0, width: W, height: H });
+      const [r, g, b] = MESH_RULE_RGB;
+      color = rgb(r / 255, g / 255, b / 255);
+      opacity = MESH_RULE_OPACITY;
+    } catch (err) {
+      // Plain paper is a fine fallback; the rest of the page still prints.
+      console.error(err);
+    }
+  }
+  const paper = jp.paper;
   if (paper === "plain") return;
-  const color = hexToRgb(RULE_COLOR);
   const m = RULE_PT * 1.5;
   if (paper === "dots") {
     for (let x = m; x <= W - m + 0.01; x += RULE_PT)
-      for (let y = m; y <= H - m + 0.01; y += RULE_PT) page.drawCircle({ x, y, size: 0.7, color });
+      for (let y = m; y <= H - m + 0.01; y += RULE_PT) page.drawCircle({ x, y, size: 0.7, color, opacity });
     return;
   }
   for (let y = m; y <= H - m + 0.01; y += RULE_PT)
-    page.drawLine({ start: { x: m, y }, end: { x: W - m, y }, thickness: 0.4, color });
+    page.drawLine({ start: { x: m, y }, end: { x: W - m, y }, thickness: 0.4, color, opacity });
   if (paper === "grid")
     for (let x = m; x <= W - m + 0.01; x += RULE_PT)
-      page.drawLine({ start: { x, y: m }, end: { x, y: H - m }, thickness: 0.4, color });
+      page.drawLine({ start: { x, y: m }, end: { x, y: H - m }, thickness: 0.4, color, opacity });
 }
 
 export interface PdfInput {
@@ -232,10 +277,11 @@ export async function exportBoardPdf({ board, items, getOriginal, onProgress }: 
   const total = board.pages.reduce((n, p) => n + p.elements.length, 0);
   let done = 0;
   let skipped = 0;
+  const meshes = new Map<string, PDFImage>();
 
   for (const jp of board.pages) {
     const page = doc.addPage([W, H]);
-    drawPaper(page, jp.paper, W, H);
+    await drawPaper(doc, page, jp, W, H, meshes);
     for (const el of jp.elements) {
       onProgress?.(done++, total);
       try {

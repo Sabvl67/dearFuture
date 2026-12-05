@@ -54,6 +54,7 @@ const data: ProjectData = {
         {
           id: "pg1",
           paper: "dots",
+          background: null,
           elements: [
             { id: "e1", kind: "item", itemId: "i2", frame: "polaroid", x: 0.1, y: 0.1, w: 0.4, h: 0.4, rotation: -2 },
             { id: "e2", kind: "item", itemId: "missing", frame: "none", x: 0.5, y: 0.1, w: 0.4, h: 0.4, rotation: 0 },
@@ -158,6 +159,25 @@ describe("backup round trip", () => {
     expect(typeof parseBackup(JSON.stringify(f)).project.jarPlayedAt).toBe("number");
     f.items = [];
     expect(parseBackup(JSON.stringify(f)).project.jarPlayedAt).toBeNull();
+  });
+
+  it("keeps a valid page background and drops a broken one", async () => {
+    const f = JSON.parse(await buildBackupBlob(data, images).text());
+    const mesh = { kind: "mesh", colors: ["#F5F3EE", "#dde6ea", "#efe3d6", "#e3eadf", "#f1e6e1"], seed: 42 };
+    f.boards[0].pages[0].background = mesh;
+    expect(parseBackup(JSON.stringify(f)).boards[0]!.pages[0]!.background).toEqual({
+      ...mesh,
+      colors: mesh.colors.map((c) => c.toLowerCase()),
+    });
+    f.boards[0].pages[0].background = { kind: "mesh", colors: ["red", "url(x)"], seed: 1 };
+    expect(parseBackup(JSON.stringify(f)).boards[0]!.pages[0]!.background).toBeNull();
+  });
+
+  it("upgrades a version 4 backup: pages get plain paper", async () => {
+    const f = JSON.parse(await buildBackupBlob(data, images).text());
+    f.schemaVersion = 4;
+    delete f.boards[0].pages[0].background;
+    expect(parseBackup(JSON.stringify(f)).boards[0]!.pages[0]!.background).toBeNull();
   });
 
   it("keeps stationery cards and drops unknown card kinds", async () => {

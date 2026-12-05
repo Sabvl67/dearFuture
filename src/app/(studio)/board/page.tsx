@@ -21,14 +21,21 @@ import {
   placedItemIds,
   removePage,
   resizeJournal,
+  setBackground,
   setPaper,
   TEXT_PRESETS,
   TEXT_STYLES,
 } from "@/lib/journal";
 import { pageDims, TEMPLATES } from "@/lib/layout";
 import { ENTRY_BY_ID, TRAY_DRAG } from "@/lib/tray";
+import { BackgroundPicker } from "@/components/BackgroundPicker";
 import { useStore } from "@/lib/store";
 import type { BasketItem, Board, CanvasElement, ID, Orientation, PageSize, Paper, TemplateId } from "@/lib/types";
+
+const pageAspect = (b: Board) => {
+  const d = pageDims(b.pageSize, b.orientation);
+  return d.w / d.h;
+};
 
 /** Each new thing lands a little lower and to the right of the last, so nothing hides behind anything. */
 const CASCADE = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 0.42 + i * 0.035, y: 0.4 + i * 0.035 }));
@@ -42,6 +49,7 @@ export default function BoardPage() {
   const buildBoard = useStore((s) => s.buildBoard);
   const updateBoard = useStore((s) => s.updateBoard);
   const saveBoard = useStore((s) => s.saveBoard);
+  const previewBoard = useStore((s) => s.previewBoard);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
   const addFiles = useStore((s) => s.addFiles);
@@ -58,6 +66,8 @@ export default function BoardPage() {
   const [showAllBasket, setShowAllBasket] = useState(false);
   const cascade = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  /** The board before a color edit started, so a whole color-picker drag undoes in one step. */
+  const colorEditStart = useRef<Board | null>(null);
 
   // First visit: lay the journal out automatically.
   useEffect(() => {
@@ -115,6 +125,14 @@ export default function BoardPage() {
   };
   const nextSpot = () => CASCADE[cascade.current++ % CASCADE.length]!;
   const save = (next: Board) => void saveBoard(next, board);
+
+  // Match colors to this page's photos, or to the whole basket when the page has none yet.
+  const pagePhotoUrls = page.elements.flatMap((e) =>
+    e.kind === "item" && thumbs[e.itemId] ? [thumbs[e.itemId]!] : [],
+  );
+  const photoUrls = pagePhotoUrls.length
+    ? pagePhotoUrls
+    : items.flatMap((i) => (i.kind === "image" && thumbs[i.id] ? [thumbs[i.id]!] : []));
 
   function place(item: BasketItem, b: Board = board!) {
     const el = newItemElement(item, newId, b.pageSize, b.orientation, nextSpot());
@@ -407,6 +425,23 @@ export default function BoardPage() {
                 ))}
               </select>
             </div>
+            <BackgroundPicker
+              key={page.id}
+              value={page.background}
+              aspect={pageAspect(board)}
+              photoUrls={photoUrls}
+              pageCount={board.pages.length}
+              onPreview={(bg) => {
+                colorEditStart.current ??= board;
+                previewBoard(setBackground(board, page.id, bg));
+              }}
+              onChange={(bg) => {
+                const before = colorEditStart.current ?? board;
+                colorEditStart.current = null;
+                void saveBoard(setBackground(board, page.id, bg), before);
+              }}
+              onApplyAll={() => save(setBackground(board, null, page.background))}
+            />
             <div>
               <label htmlFor="arrange" className="label">
                 Tidy the photos on this page

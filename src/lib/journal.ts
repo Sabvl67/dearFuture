@@ -9,6 +9,7 @@ import type {
   ItemElement,
   JournalPage,
   LegacyBoardV2,
+  MeshBackground,
   Orientation,
   PageSize,
   Paper,
@@ -89,9 +90,14 @@ const FRAME_CYCLE: PhotoFrame[] = ["polaroid", "none", "tape", "none"];
 /** Up to this many items share one page on the first layout. Bigger baskets get more pages. */
 export const ITEMS_PER_PAGE = 9;
 
-export const newPage = (makeId: () => string, paper: Paper = "dots"): JournalPage => ({
+export const newPage = (
+  makeId: () => string,
+  paper: Paper = "dots",
+  background: MeshBackground | null = null,
+): JournalPage => ({
   id: makeId(),
   paper,
+  background,
   elements: [],
 });
 
@@ -341,11 +347,11 @@ export function duplicateElement(board: Board, pageId: ID, elId: ID, makeId: () 
   return addElement(board, pageId, { ...el, id: makeId(), x: el.x + 0.03, y: el.y + 0.03 });
 }
 
-/** Insert a blank page after `afterIndex` (default: at the end). */
+/** Insert a blank page after `afterIndex` (default: at the end). It keeps the paper and background of the page before. */
 export function addPage(board: Board, makeId: () => string, afterIndex = board.pages.length - 1): Board {
-  const paper = board.pages[afterIndex]?.paper ?? "dots";
+  const prev = board.pages[afterIndex];
   const pages = [...board.pages];
-  pages.splice(afterIndex + 1, 0, newPage(makeId, paper));
+  pages.splice(afterIndex + 1, 0, newPage(makeId, prev?.paper ?? "dots", prev?.background ?? null));
   return { ...board, pages };
 }
 
@@ -366,6 +372,12 @@ export function movePage(board: Board, pageId: ID, direction: -1 | 1): Board {
 
 export function setPaper(board: Board, pageId: ID, paper: Paper): Board {
   return mapPage(board, pageId, (p) => ({ ...p, paper }));
+}
+
+/** Set one page's background, or every page's when `pageId` is null. */
+export function setBackground(board: Board, pageId: ID | null, background: MeshBackground | null): Board {
+  if (pageId) return mapPage(board, pageId, (p) => ({ ...p, background }));
+  return { ...board, pages: board.pages.map((p) => ({ ...p, background })) };
 }
 
 /**
@@ -455,7 +467,7 @@ export function migrateBoardV2(old: LegacyBoardV2, makeId: () => string): Board 
     title: old.title,
     pageSize: old.pageSize,
     orientation: old.orientation,
-    pages: [{ id: makeId(), paper: "plain", elements }],
+    pages: [{ id: makeId(), paper: "plain", background: null, elements }],
     updatedAt: old.updatedAt,
   };
 }

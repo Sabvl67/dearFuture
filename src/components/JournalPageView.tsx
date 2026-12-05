@@ -13,6 +13,7 @@ import {
   todoLines,
   type Box,
 } from "@/lib/journal";
+import { MESH_RULE_COLOR, meshCss } from "@/lib/backgrounds";
 import { pageDims } from "@/lib/layout";
 import { CardVisual } from "@/components/CardVisual";
 import type { BasketItem, Board, CanvasElement, ID, JournalPage, Paper } from "@/lib/types";
@@ -40,19 +41,19 @@ const pct = (v: number) => `${v * 100}%`;
 const GRAIN =
   "url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNjAnIGhlaWdodD0nMTYwJz48ZmlsdGVyIGlkPSduJz48ZmVUdXJidWxlbmNlIHR5cGU9J2ZyYWN0YWxOb2lzZScgYmFzZUZyZXF1ZW5jeT0nLjknIG51bU9jdGF2ZXM9JzInIHN0aXRjaFRpbGVzPSdzdGl0Y2gnLz48ZmVDb2xvck1hdHJpeCB2YWx1ZXM9JzAgMCAwIDAgMC40NSAwIDAgMCAwIDAuNCAwIDAgMCAwIDAuMyAwIDAgMCAuMDYgMCcvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPScxMDAlJyBoZWlnaHQ9JzEwMCUnIGZpbHRlcj0ndXJsKCNuKScvPjwvc3ZnPg==)";
 
-function rulingStyle(paper: Paper, pageW: number): CSSProperties | null {
+function rulingStyle(paper: Paper, pageW: number, color = RULE_COLOR): CSSProperties | null {
   if (paper === "plain") return null;
   const step = `${(RULE_PT / pageW) * 100}cqw`;
   const line = `${(0.5 / pageW) * 100}cqw`;
   if (paper === "dots") {
     return {
-      backgroundImage: `radial-gradient(circle, ${RULE_COLOR} ${(0.8 / pageW) * 100}cqw, transparent ${(1 / pageW) * 100}cqw)`,
+      backgroundImage: `radial-gradient(circle, ${color} ${(0.8 / pageW) * 100}cqw, transparent ${(1 / pageW) * 100}cqw)`,
       backgroundSize: `${step} ${step}`,
       backgroundPosition: `calc(${step} / -2) calc(${step} / -2)`,
     };
   }
-  const horizontal = `linear-gradient(to bottom, ${RULE_COLOR} ${line}, transparent ${line})`;
-  const vertical = `linear-gradient(to right, ${RULE_COLOR} ${line}, transparent ${line})`;
+  const horizontal = `linear-gradient(to bottom, ${color} ${line}, transparent ${line})`;
+  const vertical = `linear-gradient(to right, ${color} ${line}, transparent ${line})`;
   return {
     backgroundImage: paper === "grid" ? `${horizontal}, ${vertical}` : horizontal,
     backgroundSize: `${step} ${step}`,
@@ -78,13 +79,18 @@ export function JournalPageView({
   const dims = pageDims(board.pageSize, board.orientation);
   const margin = ((RULE_PT * 1.5) / dims.w) * 100;
   const marginY = ((RULE_PT * 1.5) / dims.h) * 100;
-  const ruling = rulingStyle(page.paper, dims.w);
+  const mesh = page.background;
+  const ruling = rulingStyle(page.paper, dims.w, mesh ? MESH_RULE_COLOR : RULE_COLOR);
 
   return (
     <div
       {...pageProps}
       className={`@container relative w-full overflow-hidden ${className}`}
-      style={{ aspectRatio: `${dims.w} / ${dims.h}`, background: PAGE_COLOR, ...style }}
+      style={{
+        aspectRatio: `${dims.w} / ${dims.h}`,
+        background: mesh ? meshCss(mesh, dims.w / dims.h) : PAGE_COLOR,
+        ...style,
+      }}
     >
       {ruling && (
         <div
