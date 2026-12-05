@@ -11,6 +11,7 @@ import {
   SNAP_STEP,
   updateElement,
 } from "@/lib/journal";
+import { cardAlt } from "@/lib/stationery";
 import { useStore } from "@/lib/store";
 import type { BasketItem, Board, CanvasElement, ID, JournalPage } from "@/lib/types";
 
@@ -51,6 +52,8 @@ export function describeElement(el: CanvasElement, byId: Map<ID, BasketItem>): s
       return `${el.style === "todo" ? "To-do list" : el.style[0]!.toUpperCase() + el.style.slice(1)}: ${el.text.slice(0, 40)}`;
     case "sticker":
       return `Sticker${el.alt ? `: ${el.alt}` : ""}`;
+    case "card":
+      return cardAlt(el).slice(0, 60);
     default:
       return "Element";
   }

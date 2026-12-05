@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ElementInspector } from "@/components/ElementInspector";
+import { ElementTray, elementForEntry } from "@/components/ElementTray";
 import { ItemPreview } from "@/components/ItemPreview";
 import { describeElement, JournalEditor } from "@/components/JournalEditor";
 import { JournalBook } from "@/components/JournalBook";
@@ -24,9 +25,10 @@ import {
   TEXT_PRESETS,
   TEXT_STYLES,
 } from "@/lib/journal";
-import { TEMPLATES } from "@/lib/layout";
+import { pageDims, TEMPLATES } from "@/lib/layout";
+import { ENTRY_BY_ID, TRAY_DRAG } from "@/lib/tray";
 import { useStore } from "@/lib/store";
-import type { BasketItem, Board, ID, Orientation, PageSize, Paper, TemplateId } from "@/lib/types";
+import type { BasketItem, Board, CanvasElement, ID, Orientation, PageSize, Paper, TemplateId } from "@/lib/types";
 
 /** Each new thing lands a little lower and to the right of the last, so nothing hides behind anything. */
 const CASCADE = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 0.42 + i * 0.035, y: 0.4 + i * 0.035 }));
@@ -140,6 +142,26 @@ export default function BoardPage() {
     }
   }
 
+  /** Add something from the tray and select it, so its settings open. */
+  function placeFromTray(el: CanvasElement) {
+    save(addElement(board!, page.id, el));
+    setSelectedId(el.id);
+  }
+
+  function onPageDrop(e: React.DragEvent<HTMLDivElement>) {
+    const entry = ENTRY_BY_ID.get(e.dataTransfer.getData(TRAY_DRAG));
+    const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
+    if (!entry && !files.length) return;
+    e.preventDefault();
+    if (files.length) {
+      void onUpload(files);
+      return;
+    }
+    const rect = (e.currentTarget.querySelector("[data-journal-page]") ?? e.currentTarget).getBoundingClientRect();
+    const at = { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
+    if (entry) placeFromTray(elementForEntry(entry, pageDims(board!.pageSize, board!.orientation), newId, at));
+  }
+
   function focusText(id: ID) {
     setSelectedId(id);
     // Wait for the inspector to render its text box.
@@ -199,7 +221,14 @@ export default function BoardPage() {
           </div>
 
           <JournalBook className="mx-auto max-w-[680px]">
-            <div data-testid="journal-page">
+            <div
+              data-testid="journal-page"
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes(TRAY_DRAG) || e.dataTransfer.types.includes("Files"))
+                  e.preventDefault();
+              }}
+              onDrop={onPageDrop}
+            >
               <JournalEditor
                 board={board}
                 page={page}
@@ -348,6 +377,14 @@ export default function BoardPage() {
               )}
             </div>
           </section>
+
+          <ElementTray
+            page={pageDims(board.pageSize, board.orientation)}
+            newId={newId}
+            nextSpot={nextSpot}
+            onPlace={placeFromTray}
+            onFiles={(files) => void onUpload(files)}
+          />
 
           <section className="card space-y-4 p-4" aria-labelledby="page-title">
             <h2 id="page-title" className="text-sm font-medium">

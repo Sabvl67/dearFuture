@@ -14,6 +14,7 @@ import {
   updateElement,
   type LayerMove,
 } from "@/lib/journal";
+import { CardEditor } from "@/components/CardInspector";
 import { useStore } from "@/lib/store";
 import type { Board, CanvasElement, ID, TextStyle } from "@/lib/types";
 
@@ -53,6 +54,8 @@ export function ElementInspector({ board, pageId, el, title, onDone, onMovedToPa
           Done
         </button>
       </div>
+
+      {el.kind === "card" && <CardEditor key={el.id} board={board} pageId={pageId} el={el} />}
 
       {el.kind === "text" && (
         <>

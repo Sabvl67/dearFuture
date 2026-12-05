@@ -1,5 +1,6 @@
 // Shared data model. Every screen reads and writes these shapes.
 // Bump SCHEMA_VERSION when a stored shape changes, and add a migration in db.ts and backup.ts.
+import type { CardFields } from "./stationery";
 export const SCHEMA_VERSION = 4;
 
 export type ID = string;
@@ -145,7 +146,13 @@ export interface StickerElement extends ElementBase {
   alt: string;
 }
 
-export type CanvasElement = ItemElement | TextElement | StickerElement;
+/**
+ * Stationery with editable content: sticky notes, to-do lists, affirmations, goals, gratitude prompts and
+ * habit trackers. `card`, `variant` and `data` come from CardFields; drawn by cardSvg in stationery.ts.
+ */
+export type CardElement = ElementBase & { kind: "card" } & CardFields;
+
+export type CanvasElement = ItemElement | TextElement | StickerElement | CardElement;
 export type ElementKind = CanvasElement["kind"];
 
 export interface JournalPage {
