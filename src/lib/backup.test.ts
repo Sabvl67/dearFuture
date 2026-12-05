@@ -160,6 +160,31 @@ describe("backup round trip", () => {
     expect(parseBackup(JSON.stringify(f)).project.jarPlayedAt).toBeNull();
   });
 
+  it("keeps stationery cards and drops unknown card kinds", async () => {
+    const f = JSON.parse(await buildBackupBlob(data, images).text());
+    const els = f.boards[0].pages[0].elements;
+    const box = { x: 0.1, y: 0.1, w: 0.2, h: 0.2, rotation: -4 };
+    els.push({
+      id: "c1",
+      kind: "card",
+      card: "todo",
+      variant: "grid",
+      data: { title: "Week", items: [{ id: "a", text: "Run", done: true }] },
+      ...box,
+    });
+    els.push({ id: "c2", kind: "card", card: "banner", variant: "x", data: {}, ...box });
+    const parsed = parseBackup(JSON.stringify(f)).boards[0]!.pages[0]!.elements;
+    expect(parsed.map((e) => e.id)).toEqual(["e1", "e3", "c1"]);
+    expect(parsed[2]).toEqual({
+      id: "c1",
+      kind: "card",
+      card: "todo",
+      variant: "grid",
+      data: { title: "Week", items: [{ id: "a", text: "Run", done: true }] },
+      ...box,
+    });
+  });
+
   it("works with no images", async () => {
     const text = await buildBackupBlob({ ...data, items: [data.items[0]!] }, {}).text();
     expect(parseBackup(text).items).toHaveLength(1);

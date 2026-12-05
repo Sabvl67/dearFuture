@@ -14,6 +14,7 @@ import {
   type Box,
 } from "@/lib/journal";
 import { pageDims } from "@/lib/layout";
+import { CardVisual } from "@/components/CardVisual";
 import type { BasketItem, Board, CanvasElement, ID, JournalPage, Paper } from "@/lib/types";
 
 export interface PageViewProps {
@@ -228,6 +229,8 @@ function ElementVisual({
       // Bundled same-origin artwork. Decorative stickers carry an empty alt.
       // eslint-disable-next-line @next/next/no-img-element
       return <img src={el.src} alt={el.alt} draggable={false} className="h-full w-full select-none" />;
+    case "card":
+      return <CardVisual el={el} wPt={wPt} hPt={hPt} />;
     default:
       return null;
   }

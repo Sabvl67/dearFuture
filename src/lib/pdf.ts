@@ -17,6 +17,7 @@ import {
   type Box,
 } from "./journal";
 import { pageDims } from "./layout";
+import { cardSvg, svgDataUrl } from "./stationery";
 import type { BasketItem, Board, CanvasElement, ID, Paper, TextStyle } from "./types";
 
 const PRINT_PPI = 300;
@@ -308,6 +309,12 @@ async function drawElement(
     }
     case "sticker": {
       const png = await renderSticker(el.src, ew, eh);
+      page.drawImage(await doc.embedPng(png), place(whole));
+      return;
+    }
+    case "card": {
+      // Same SVG as the screen, rasterized at print resolution.
+      const png = await renderSticker(svgDataUrl(cardSvg(el, ew, eh)), ew, eh);
       page.drawImage(await doc.embedPng(png), place(whole));
       return;
     }

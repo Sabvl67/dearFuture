@@ -3,6 +3,7 @@ import { ACCEPTED_TYPES } from "./images";
 import { newId } from "./ids";
 import { isLegacyBoard, migrateBoardV2, PAPER_COLOR_IDS, PAPERS, TEXT_STYLES } from "./journal";
 import { isTemplateId } from "./layout";
+import { checkCard } from "./stationery";
 import {
   emptyReflection,
   REFLECTION_KEYS,
@@ -194,6 +195,11 @@ function checkElement(v: unknown): CanvasElement | null {
       // Only our own bundled stickers, never an outside URL.
       if (!isStr(v.src) || !/^\/stickers\/[\w-]+\.(svg|png)$/.test(v.src)) return null;
       return { ...base, kind: "sticker", src: v.src, alt: clampText(isStr(v.alt) ? v.alt : "", 200) };
+    case "card": {
+      // Unknown card kinds are dropped like unknown element kinds.
+      const card = checkCard(v);
+      return card ? { ...base, kind: "card", ...card } : null;
+    }
     default:
       return null;
   }
