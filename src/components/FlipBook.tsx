@@ -39,6 +39,11 @@ interface FlipBookProps {
   backCover: ReactNode;
   label: string;
   onPositionChange?: (state: { label: string; canPrev: boolean; canNext: boolean }) => void;
+  /** Tallest the book may be, as a share of the window height. */
+  heightRatio?: number;
+  /** Tallest the book may be, in CSS px. */
+  maxHeight?: number;
+  className?: string;
   ref?: Ref<FlipBookHandle>;
 }
 
@@ -60,6 +65,9 @@ export function FlipBook({
   backCover,
   label,
   onPositionChange,
+  heightRatio = 0.66,
+  maxHeight = 960,
+  className = "py-6",
   ref,
 }: FlipBookProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -74,7 +82,7 @@ export function FlipBook({
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const measure = () => setAvail({ w: el.clientWidth, h: Math.min(window.innerHeight * 0.66, 960) });
+    const measure = () => setAvail({ w: el.clientWidth, h: Math.min(window.innerHeight * heightRatio, maxHeight) });
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -83,7 +91,7 @@ export function FlipBook({
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [heightRatio, maxHeight]);
 
   const mode: BookMode = avail && avail.w >= SPREAD_MIN_WIDTH ? "spread" : "single";
   const leaves = useMemo(() => buildLeaves(pageCount, mode), [pageCount, mode]);
@@ -248,7 +256,7 @@ export function FlipBook({
   };
 
   return (
-    <div ref={wrapRef} className="w-full overflow-hidden py-6">
+    <div ref={wrapRef} className={`w-full overflow-hidden ${className}`}>
       {size && size.paperW > 0 ? (
         <div
           role="region"

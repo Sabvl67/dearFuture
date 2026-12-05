@@ -46,7 +46,7 @@ const steps = [
 
 const makes = [
   { title: "A printable journal", body: "One PDF page per journal page, Letter or A4, ready for home printing." },
-  { title: "A flip-through video", body: "Your pages turning one by one, 1080 x 1920, with an optional page sound." },
+  { title: "A flip-through video", body: "Your pages turning one by one, 1080 x 1920, with page-turn sounds or silent." },
   { title: "Phone-size images", body: "One image per page for a TikTok or Instagram photo carousel." },
 ];
 

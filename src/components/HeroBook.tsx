@@ -15,9 +15,6 @@ export function HeroBook() {
   const touched = useRef(false);
   const [label, setLabel] = useState("Cover");
   const onPosition = useCallback((p: { label: string }) => setLabel(p.label), []);
-  const onTurn = useCallback(() => {
-    touched.current = true;
-  }, []);
 
   // Open the cover once, gently, so it's clear this is a book. Skipped with reduced motion or after a tap.
   useEffect(() => {
@@ -34,7 +31,8 @@ export function HeroBook() {
   );
 
   return (
-    <figure>
+    // Any press on the book counts as the visitor taking over, so the automatic opening is skipped.
+    <figure onPointerDown={() => (touched.current = true)}>
       <FlipBook
         ref={ref}
         pageCount={DEMO_PAGES.length}
@@ -44,7 +42,6 @@ export function HeroBook() {
         backCover={<JournalBackCover />}
         label="Sample journal"
         onPositionChange={onPosition}
-        onTurn={onTurn}
         heightRatio={0.6}
         maxHeight={620}
         className="py-4"
