@@ -60,6 +60,9 @@ Every thread and every build in this project follows these rules. When work touc
 - Stack: Next.js (static export, `output: "export"`), TypeScript strict, Tailwind v4, Zustand, Dexie, pdf-lib. No server code.
 - Before opening a PR run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` (`npm run format` fixes formatting).
 - Data model in `src/lib/types.ts`. Changing a stored shape means bumping `SCHEMA_VERSION` and adding a migration.
-- Layout rects are fractions of the page so the screen preview and the PDF share one source (`src/lib/layout.ts`). Board templates (layout engine plus page style) live in `TEMPLATES` there; `BoardCanvas` renders them on screen and `pdf.ts` prints them.
+- The board is a journal: `Board.pages[].elements` (schema 3). Element rects are page fractions (top-left of the unrotated box) plus clockwise `rotation`; array order is layer order. Pure edit operations live in `src/lib/journal.ts`; the store's `saveBoard(next, before)` saves and records undo, `previewBoard` shows a drag without saving.
+- `JournalPageView` renders a page (screen, thumbnails, flip-through), `JournalEditor` adds drag, resize, rotate and keyboard editing, and `pdf.ts` prints one PDF page per journal page. Frame and tape geometry (`photoBox`, `tapeBox`) is shared so screen and PDF match.
+- New element kind: add it to the `CanvasElement` union, then add a branch in `JournalPageView`'s `ElementVisual`, `pdf.ts` `drawElement` and `backup.ts` `checkElement`.
+- `TEMPLATES` in `src/lib/layout.ts` are now auto-arrange starting points for a page, not fixed layouts.
 - HEIC photos are converted to JPEG on upload (`convertHeic` in `src/lib/images.ts`). The converter (`heic-to`, LGPL libheif) is loaded only when a HEIC file is added.
 - PDF text is drawn to a canvas first so any language or emoji prints.

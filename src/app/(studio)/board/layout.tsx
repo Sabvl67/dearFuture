@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta(
-  "Arrange your board",
-  "Pick a layout and swap photos around. Your themes are placed on the board for you.",
+  "Design your journal pages",
+  "Move, tilt and layer your photos on journal pages, and add notes, to-do lists and headings.",
   "/board/",
 );
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isTemplateId,
-  layoutBoard,
+  layoutRects,
   orderItemsForBoard,
   pageFrame,
   suggestTemplate,
@@ -10,8 +10,6 @@ import {
 } from "./layout";
 import type { BasketItem, Rect } from "./types";
 
-let n = 0;
-const id = () => `s${n++}`;
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
 
@@ -20,17 +18,16 @@ const ASPECTS = [1.5, 0.75, 1, 1.78, 0.56, 1.33, 0.8, 1];
 const items = (count: number): LayoutItem[] =>
   Array.from({ length: count }, (_, i) => ({ id: `item${i}`, aspect: ASPECTS[i % ASPECTS.length]! }));
 
-describe("layoutBoard", () => {
+describe("layoutRects", () => {
   for (const { id: template } of TEMPLATES) {
     for (const orientation of ["portrait", "landscape"] as const) {
       for (const size of ["letter", "a4"] as const) {
         for (const count of [1, 2, 3, 4, 5, 7, 10, 24, 60, 200]) {
           it(`${template} ${size} ${orientation} ${count}: every item placed, inside the content area, no overlaps`, () => {
             const list = items(count);
-            const slots = layoutBoard(template, list, size, orientation, id);
+            const slots = layoutRects(template, list, size, orientation);
             const { content } = pageFrame(size, orientation, template);
             expect(slots).toHaveLength(count);
-            expect(slots.map((s) => s.itemId)).toEqual(list.map((i) => i.id));
             for (const s of slots) {
               expect(s.w).toBeGreaterThan(0);
               expect(s.h).toBeGreaterThan(0);
@@ -48,12 +45,12 @@ describe("layoutBoard", () => {
   }
 
   it("returns nothing for an empty basket", () => {
-    for (const t of TEMPLATES) expect(layoutBoard(t.id, [], "a4", "portrait", id)).toEqual([]);
+    for (const t of TEMPLATES) expect(layoutRects(t.id, [], "a4", "portrait")).toEqual([]);
   });
 
   it("collage, magazine and centerpiece feature the first item", () => {
     for (const t of ["collage", "editorial", "centerpiece"] as const) {
-      const slots = layoutBoard(t, items(7), "letter", "portrait", id);
+      const slots = layoutRects(t, items(7), "letter", "portrait");
       const area = (s: Rect) => s.w * s.h;
       for (const s of slots.slice(1)) expect(area(slots[0]!)).toBeGreaterThan(area(s) * 2);
     }
@@ -65,7 +62,7 @@ describe("layoutBoard", () => {
       { id: "tall", aspect: 0.5 },
     ];
     // One column on a narrow request: force it by using a single column count via 2 items on portrait.
-    const slots = layoutBoard("mosaic", list, "letter", "portrait", id);
+    const slots = layoutRects("mosaic", list, "letter", "portrait");
     if (slots[0]!.x === slots[1]!.x) expect(slots[0]!.h).toBeLessThan(slots[1]!.h);
     else expect(slots[0]!.w).toBeCloseTo(slots[1]!.w, 9);
   });
@@ -83,7 +80,7 @@ describe("page coverage", () => {
   for (const { id: template } of TEMPLATES)
     for (const count of [3, 5, 7, 10, 11, 24]) {
       it(`${template} ${count}: reaches the right and bottom edges`, () => {
-        const slots = layoutBoard(template, items(count), "letter", "portrait", id);
+        const slots = layoutRects(template, items(count), "letter", "portrait");
         const { content } = pageFrame("letter", "portrait", template);
         const right = Math.max(...slots.map((s) => s.x + s.w));
         const bottom = Math.max(...slots.map((s) => s.y + s.h));

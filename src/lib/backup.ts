@@ -1,5 +1,7 @@
 // Portable project backup as one JSON file. Browser storage can be wiped, so this is the safety net.
 import { ACCEPTED_TYPES } from "./images";
+import { newId } from "./ids";
+import { isLegacyBoard, migrateBoardV2, PAPER_COLOR_IDS, PAPERS, TEXT_STYLES } from "./journal";
 import { isTemplateId } from "./layout";
 import {
   emptyReflection,
@@ -8,6 +10,9 @@ import {
   SCHEMA_VERSION,
   type BasketItem,
   type Board,
+  type CanvasElement,
+  type JournalPage,
+  type LegacyBoardV2,
   type Project,
   type Reflection,
   type Theme,
@@ -116,23 +121,26 @@ function checkTheme(v: unknown): Theme {
   return { id: v.id, projectId: v.projectId, name: clampText(v.name, 80), order: v.order };
 }
 
-function checkBoard(v: unknown): Board {
+const isPageSize = (v: unknown) => v === "letter" || v === "a4";
+const isOrientation = (v: unknown) => v === "portrait" || v === "landscape";
+const damaged = () => new BackupError("The board in this backup is damaged.");
+
+/** Schema 1 and 2 boards: fixed slots. Validated here, then turned into a journal by migrate(). */
+function checkLegacyBoard(v: unknown): LegacyBoardV2 {
   if (
     !isObj(v) ||
     !isStr(v.id) ||
     !isStr(v.projectId) ||
     !isStr(v.title) ||
     !isTemplateId(v.templateId) ||
-    !(v.pageSize === "letter" || v.pageSize === "a4") ||
-    !(v.orientation === "portrait" || v.orientation === "landscape") ||
+    !isPageSize(v.pageSize) ||
+    !isOrientation(v.orientation) ||
     !Array.isArray(v.slots)
   ) {
-    throw new BackupError("The board in this backup is damaged.");
+    throw damaged();
   }
   const slots = v.slots.map((s) => {
-    if (!isObj(s) || !isStr(s.id) || !isNum(s.x) || !isNum(s.y) || !isNum(s.w) || !isNum(s.h)) {
-      throw new BackupError("The board in this backup is damaged.");
-    }
+    if (!isObj(s) || !isStr(s.id) || !isNum(s.x) || !isNum(s.y) || !isNum(s.w) || !isNum(s.h)) throw damaged();
     return { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, itemId: isStr(s.itemId) ? s.itemId : null };
   });
   return {
@@ -140,9 +148,87 @@ function checkBoard(v: unknown): Board {
     projectId: v.projectId,
     title: clampText(v.title, 120),
     templateId: v.templateId,
-    pageSize: v.pageSize,
-    orientation: v.orientation,
+    pageSize: v.pageSize as LegacyBoardV2["pageSize"],
+    orientation: v.orientation as LegacyBoardV2["orientation"],
     slots,
+    updatedAt: isNum(v.updatedAt) ? v.updatedAt : Date.now(),
+  };
+}
+
+/**
+ * One element on a page. Unknown kinds are dropped rather than failing the restore,
+ * so a backup from a newer build with extra decorations still opens.
+ * Add a branch here when a new element kind joins the CanvasElement union.
+ */
+function checkElement(v: unknown): CanvasElement | null {
+  if (!isObj(v) || !isStr(v.id) || !isNum(v.x) || !isNum(v.y) || !isNum(v.w) || !isNum(v.h)) throw damaged();
+  const base = {
+    id: v.id,
+    x: v.x,
+    y: v.y,
+    w: Math.max(0.01, v.w),
+    h: Math.max(0.01, v.h),
+    rotation: isNum(v.rotation) ? v.rotation : 0,
+  };
+  switch (v.kind) {
+    case "item":
+      if (!isStr(v.itemId)) throw damaged();
+      return {
+        ...base,
+        kind: "item",
+        itemId: v.itemId,
+        frame: v.frame === "polaroid" || v.frame === "tape" ? v.frame : "none",
+      };
+    case "text":
+      return {
+        ...base,
+        kind: "text",
+        text: clampText(isStr(v.text) ? v.text : "", 2000),
+        style: (TEXT_STYLES as unknown[]).includes(v.style) ? (v.style as (typeof TEXT_STYLES)[number]) : "note",
+        color: (PAPER_COLOR_IDS as unknown[]).includes(v.color)
+          ? (v.color as (typeof PAPER_COLOR_IDS)[number])
+          : "white",
+        sizePt: isNum(v.sizePt) ? Math.min(96, Math.max(6, v.sizePt)) : 12,
+      };
+    case "sticker":
+      // Only our own bundled stickers, never an outside URL.
+      if (!isStr(v.src) || !/^\/stickers\/[\w-]+\.(svg|png)$/.test(v.src)) return null;
+      return { ...base, kind: "sticker", src: v.src, alt: clampText(isStr(v.alt) ? v.alt : "", 200) };
+    default:
+      return null;
+  }
+}
+
+function checkPage(v: unknown): JournalPage {
+  if (!isObj(v) || !isStr(v.id) || !Array.isArray(v.elements)) throw damaged();
+  const paper = PAPERS.some((p) => p.id === v.paper) ? (v.paper as JournalPage["paper"]) : "plain";
+  return {
+    id: v.id,
+    paper,
+    elements: v.elements.map(checkElement).filter((e): e is CanvasElement => e !== null),
+  };
+}
+
+function checkBoard(v: unknown): Board {
+  if (
+    !isObj(v) ||
+    !isStr(v.id) ||
+    !isStr(v.projectId) ||
+    !isStr(v.title) ||
+    !isPageSize(v.pageSize) ||
+    !isOrientation(v.orientation) ||
+    !Array.isArray(v.pages) ||
+    v.pages.length === 0
+  ) {
+    throw damaged();
+  }
+  return {
+    id: v.id,
+    projectId: v.projectId,
+    title: clampText(v.title, 120),
+    pageSize: v.pageSize as Board["pageSize"],
+    orientation: v.orientation as Board["orientation"],
+    pages: v.pages.map(checkPage),
     updatedAt: isNum(v.updatedAt) ? v.updatedAt : Date.now(),
   };
 }
@@ -167,6 +253,13 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   // 1 -> 2: projects gain an empty reflection.
   if (version < 2 && isObj(raw.project) && !isObj(raw.project.reflection)) {
     raw = { ...raw, project: { ...raw.project, reflection: emptyReflection() } };
+  }
+  // 2 -> 3: fixed-slot boards become one free-form journal page.
+  if (version < 3 && Array.isArray(raw.boards)) {
+    raw = {
+      ...raw,
+      boards: raw.boards.map((b) => (isLegacyBoard(b) ? migrateBoardV2(checkLegacyBoard(b), newId) : b)),
+    };
   }
   return raw;
 }
@@ -218,7 +311,9 @@ export function parseBackup(json: string): BackupFile {
   const itemIds = new Set(items.map((i) => i.id));
   for (const item of items) item.themeIds = item.themeIds.filter((id) => themeIds.has(id));
   for (const board of boards) {
-    for (const slot of board.slots) if (slot.itemId && !itemIds.has(slot.itemId)) slot.itemId = null;
+    for (const page of board.pages) {
+      page.elements = page.elements.filter((e) => e.kind !== "item" || itemIds.has(e.itemId));
+    }
   }
 
   return {

@@ -5,7 +5,8 @@ import { BackupError, base64ToBlob, blobToBase64, buildBackupBlob, parseBackup, 
 import { blobKey, getDB } from "./db";
 import { newId } from "./ids";
 import { convertHeic, decode, isHeicLike, makeThumbnail, MAX_ITEMS, sha256, validateFile } from "./images";
-import { layoutBoard, orderItemsForBoard, suggestTemplate, toLayoutItems } from "./layout";
+import { createJournal, removeItemEverywhere } from "./journal";
+import { orderItemsForBoard } from "./layout";
 import {
   SCHEMA_VERSION,
   type BasketItem,
@@ -19,7 +20,6 @@ import {
   type Project,
   type Reflection,
   type StoredBlob,
-  type TemplateId,
   type Theme,
 } from "./types";
 
@@ -27,6 +27,8 @@ type Status = "loading" | "ready" | "error";
 
 export interface AddFilesResult {
   added: number;
+  /** The new basket items, in the order they were picked. */
+  newItems: ImageItem[];
   errors: string[];
 }
 
@@ -47,6 +49,9 @@ interface State {
   board: Board | null;
   /** Object URLs for thumbnails, keyed by item id. */
   thumbs: Record<ID, string>;
+  /** Journal snapshots for undo and redo. Memory only, cleared on reload. */
+  past: Board[];
+  future: Board[];
 
   init: () => Promise<void>;
   updateProject: (patch: Partial<Pick<Project, "title" | "period">>) => Promise<void>;
@@ -63,10 +68,18 @@ interface State {
   deleteTheme: (id: ID) => Promise<void>;
   assignTheme: (itemId: ID, themeId: ID | null) => Promise<void>;
 
-  buildBoard: (opts?: { templateId?: TemplateId; pageSize?: PageSize; orientation?: Orientation }) => Promise<void>;
+  /** Lay every basket item out as a fresh journal. Replaces the current one (undoable). */
+  buildBoard: (opts?: { pageSize?: PageSize; orientation?: Orientation }) => Promise<void>;
   updateBoard: (patch: Partial<Pick<Board, "title">>) => Promise<void>;
-  swapSlots: (a: ID, b: ID) => Promise<void>;
-  setSlotItem: (slotId: ID, itemId: ID | null) => Promise<void>;
+  /** Show a change without saving it, such as each step of a drag. */
+  previewBoard: (next: Board) => void;
+  /**
+   * Save a change and make it undoable. `before` is the state to return to on undo;
+   * pass the state from when a drag started, so a whole drag undoes in one step.
+   */
+  saveBoard: (next: Board, before?: Board) => Promise<void>;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
 
   getOriginal: (itemId: ID) => Promise<Blob | undefined>;
   exportBackup: (onProgress?: ProgressFn) => Promise<Blob>;
@@ -75,6 +88,8 @@ interface State {
 }
 
 const now = () => Date.now();
+/** Undo steps kept in memory. Boards are small (no image bytes), so this is cheap. */
+const HISTORY_LIMIT = 60;
 let initPromise: Promise<void> | null = null;
 
 function newProject(): Project {
@@ -136,7 +151,7 @@ export const useStore = create<State>()((set, get) => {
     ]);
     const thumbs = await loadThumbs(items);
     revokeAll(get().thumbs);
-    set({ status: "ready", project, items, themes, board: board ?? null, thumbs });
+    set({ status: "ready", project, items, themes, board: board ?? null, thumbs, past: [], future: [] });
   };
 
   const saveItems = async (items: BasketItem[]) => {
@@ -152,6 +167,8 @@ export const useStore = create<State>()((set, get) => {
     themes: [],
     board: null,
     thumbs: {},
+    past: [],
+    future: [],
 
     init: async () => {
       if (get().status === "ready") return;
@@ -191,7 +208,8 @@ export const useStore = create<State>()((set, get) => {
 
     addFiles: async (files, onProgress) => {
       const { project } = get();
-      if (!project) return { added: 0, errors: ["The project hasn't loaded yet."] };
+      if (!project) return { added: 0, newItems: [], errors: ["The project hasn't loaded yet."] };
+      const newItems: ImageItem[] = [];
       requestPersistence();
       const errors: string[] = [];
       let added = 0;
@@ -252,6 +270,7 @@ export const useStore = create<State>()((set, get) => {
           });
           seen.add(hash);
           added++;
+          newItems.push(item);
           set((s) => ({ items: [...s.items, item], thumbs: { ...s.thumbs, [item.id]: URL.createObjectURL(thumb) } }));
         } catch (err) {
           const quota = err instanceof Error && err.name === "QuotaExceededError";
@@ -265,7 +284,7 @@ export const useStore = create<State>()((set, get) => {
       }
       onProgress?.(files.length, files.length);
       if (added) await touch();
-      return { added, errors };
+      return { added, newItems, errors };
     },
 
     addNote: async (text) => {
@@ -303,10 +322,9 @@ export const useStore = create<State>()((set, get) => {
       const url = thumbs[id];
       if (url) URL.revokeObjectURL(url);
       const { [id]: _removed, ...rest } = thumbs;
-      const nextBoard = board
-        ? { ...board, slots: board.slots.map((s) => (s.itemId === id ? { ...s, itemId: null } : s)), updatedAt: now() }
-        : null;
-      set({ items: items.filter((i) => i.id !== id), thumbs: rest, board: nextBoard });
+      const nextBoard = board ? { ...removeItemEverywhere(board, id), updatedAt: now() } : null;
+      // Undo snapshots may still point at the deleted item, so drop them.
+      set({ items: items.filter((i) => i.id !== id), thumbs: rest, board: nextBoard, past: [], future: [] });
       await db.transaction("rw", db.items, db.blobs, db.boards, async () => {
         await db.items.delete(id);
         await db.blobs.where("itemId").equals(id).delete();
@@ -381,22 +399,17 @@ export const useStore = create<State>()((set, get) => {
     buildBoard: async (opts = {}) => {
       const { project, items, themes, board } = get();
       if (!project) return;
-      const ordered = toLayoutItems(orderItemsForBoard(items, themes));
-      const templateId = opts.templateId ?? board?.templateId ?? suggestTemplate(ordered);
-      const pageSize = opts.pageSize ?? board?.pageSize ?? "letter";
-      const orientation = opts.orientation ?? board?.orientation ?? "portrait";
-      const next: Board = {
+      const next = createJournal({
         id: board?.id ?? newId(),
         projectId: project.id,
         title: board?.title ?? project.title,
-        templateId,
-        pageSize,
-        orientation,
-        slots: layoutBoard(templateId, ordered, pageSize, orientation, newId),
-        updatedAt: now(),
-      };
-      set({ board: next });
-      await getDB().boards.put(next);
+        items: orderItemsForBoard(items, themes),
+        pageSize: opts.pageSize ?? board?.pageSize ?? "letter",
+        orientation: opts.orientation ?? board?.orientation ?? "portrait",
+        makeId: newId,
+        now: now(),
+      });
+      await get().saveBoard(next);
       await touch();
     },
 
@@ -408,26 +421,32 @@ export const useStore = create<State>()((set, get) => {
       await getDB().boards.put(next);
     },
 
-    swapSlots: async (a, b) => {
-      const board = get().board;
-      if (!board || a === b) return;
-      const sa = board.slots.find((s) => s.id === a);
-      const sb = board.slots.find((s) => s.id === b);
-      if (!sa || !sb) return;
-      const slots = board.slots.map((s) =>
-        s.id === a ? { ...s, itemId: sb.itemId } : s.id === b ? { ...s, itemId: sa.itemId } : s,
-      );
-      const next = { ...board, slots, updatedAt: now() };
-      set({ board: next });
-      await getDB().boards.put(next);
+    previewBoard: (next) => set({ board: next }),
+
+    saveBoard: async (next, before) => {
+      const prev = before ?? get().board;
+      const stamped = { ...next, updatedAt: now() };
+      set((s) => ({
+        board: stamped,
+        past: prev ? [...s.past, prev].slice(-HISTORY_LIMIT) : s.past,
+        future: [],
+      }));
+      await getDB().boards.put(stamped);
     },
 
-    setSlotItem: async (slotId, itemId) => {
-      const board = get().board;
-      if (!board) return;
-      const slots = board.slots.map((s) => (s.id === slotId ? { ...s, itemId } : s));
-      const next = { ...board, slots, updatedAt: now() };
-      set({ board: next });
+    undo: async () => {
+      const { past, board } = get();
+      const prev = past.at(-1);
+      if (!prev || !board) return;
+      set((s) => ({ board: prev, past: s.past.slice(0, -1), future: [board, ...s.future] }));
+      await getDB().boards.put(prev);
+    },
+
+    redo: async () => {
+      const { future, board } = get();
+      const next = future[0];
+      if (!next || !board) return;
+      set((s) => ({ board: next, future: s.future.slice(1), past: [...s.past, board] }));
       await getDB().boards.put(next);
     },
 
@@ -492,10 +511,7 @@ export const useStore = create<State>()((set, get) => {
         await db.blobs.bulkPut(blobs);
         await db.themes.bulkPut(backup.themes);
         await db.boards.bulkPut(
-          backup.boards.map((b) => ({
-            ...b,
-            slots: b.slots.map((sl) => (sl.itemId && unreadable.has(sl.itemId) ? { ...sl, itemId: null } : sl)),
-          })),
+          backup.boards.map((b) => [...unreadable].reduce((acc, itemId) => removeItemEverywhere(acc, itemId), b)),
         );
       });
       onProgress?.(photos.length, photos.length);

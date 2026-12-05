@@ -1,6 +1,6 @@
 // Shared data model. Every screen reads and writes these shapes.
 // Bump SCHEMA_VERSION when a stored shape changes, and add a migration in db.ts and backup.ts.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type ID = string;
 
@@ -89,7 +89,7 @@ export interface Theme {
   order: number;
 }
 
-// Adding a template id widens this union; older saved boards stay valid, so no schema bump is needed.
+// Template ids name the auto-arrange layouts. Adding one widens this union; no schema bump needed.
 export type TemplateId = "grid" | "collage" | "editorial" | "mosaic" | "centerpiece" | "minimal";
 export type PageSize = "letter" | "a4";
 export type Orientation = "portrait" | "landscape";
@@ -102,18 +102,76 @@ export interface Rect {
   h: number;
 }
 
-export interface BoardSlot extends Rect {
+/** Ruling printed on a journal page. */
+export type Paper = "plain" | "grid" | "dots" | "lined";
+/** How a photo sits on the page. */
+export type PhotoFrame = "none" | "polaroid" | "tape";
+export type TextStyle = "heading" | "note" | "todo" | "label";
+/** Muted paper colors for notes and labels. Values live in journal.ts. */
+export type PaperColor = "white" | "cream" | "sage" | "sky" | "blush" | "sand";
+
+/**
+ * Shared by every element. The rect is the unrotated box, in page fractions, x/y top-left.
+ * Rotation is clockwise degrees around the box center.
+ */
+interface ElementBase extends Rect {
   id: ID;
-  itemId: ID | null;
+  rotation: number;
 }
 
+/** A basket photo or basket note placed on a page. */
+export interface ItemElement extends ElementBase {
+  kind: "item";
+  itemId: ID;
+  frame: PhotoFrame;
+}
+
+/** Free text written straight onto the page: headings, notes, to-do lists, labels. */
+export interface TextElement extends ElementBase {
+  kind: "text";
+  text: string;
+  style: TextStyle;
+  color: PaperColor;
+  /** Largest font size in PDF points. Text shrinks to fit the box. */
+  sizePt: number;
+}
+
+/** Decoration from a bundled same-origin image under /stickers/, such as washi tape or a doodle. */
+export interface StickerElement extends ElementBase {
+  kind: "sticker";
+  src: string;
+  alt: string;
+}
+
+export type CanvasElement = ItemElement | TextElement | StickerElement;
+export type ElementKind = CanvasElement["kind"];
+
+export interface JournalPage {
+  id: ID;
+  paper: Paper;
+  /** Array order is layer order: the last element is on top. */
+  elements: CanvasElement[];
+}
+
+/** A journal: one or more pages that share a paper size. Schema version 3 replaced fixed slots with pages. */
 export interface Board {
+  id: ID;
+  projectId: ID;
+  title: string;
+  pageSize: PageSize;
+  orientation: Orientation;
+  pages: JournalPage[];
+  updatedAt: number;
+}
+
+/** Schema 2 board shape, kept only so old data can be migrated. */
+export interface LegacyBoardV2 {
   id: ID;
   projectId: ID;
   title: string;
   templateId: TemplateId;
   pageSize: PageSize;
   orientation: Orientation;
-  slots: BoardSlot[];
+  slots: (Rect & { id: ID; itemId: ID | null })[];
   updatedAt: number;
 }
