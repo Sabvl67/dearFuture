@@ -9,6 +9,7 @@ export const STEPS = [
   { href: "/basket/", label: "Basket" },
   { href: "/themes/", label: "Themes" },
   { href: "/board/", label: "Board" },
+  { href: "/journal/", label: "Journal" },
   { href: "/finish/", label: "Download" },
   { href: "/blueprint/", label: "Blueprint" },
 ];
