@@ -12,6 +12,7 @@ const data: ProjectData = {
     createdAt: 1,
     updatedAt: 2,
     reflection: { ...emptyReflection(), vision: "Calmer, more outside", constraints: "5 hours a week" },
+    jarPlayedAt: 5,
   },
   items: [
     {
@@ -143,6 +144,20 @@ describe("backup round trip", () => {
     els.push({ id: "x3", kind: "sticker", src: "/stickers/tape-1.svg", alt: "Tape", x: 0, y: 0, w: 0.1, h: 0.1 });
     const ids = parseBackup(JSON.stringify(f)).boards[0]!.pages[0]!.elements.map((e) => e.id);
     expect(ids).toEqual(["e1", "e3", "x3"]);
+  });
+
+  it("keeps the wishing jar flag", async () => {
+    const back = parseBackup(await buildBackupBlob(data, images).text());
+    expect(back.project.jarPlayedAt).toBe(5);
+  });
+
+  it("upgrades a version 3 backup: items mean the jar already played", async () => {
+    const f = JSON.parse(await buildBackupBlob(data, images).text());
+    f.schemaVersion = 3;
+    delete f.project.jarPlayedAt;
+    expect(typeof parseBackup(JSON.stringify(f)).project.jarPlayedAt).toBe("number");
+    f.items = [];
+    expect(parseBackup(JSON.stringify(f)).project.jarPlayedAt).toBeNull();
   });
 
   it("works with no images", async () => {

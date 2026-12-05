@@ -91,3 +91,60 @@ body {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Wishing jar (first photo upload). Base styles are the resting state, so reduced motion shows the end result. */
+.wish-overlay {
+  animation: wish-fade-in 300ms ease-out both;
+  transition: opacity 400ms ease-in;
+}
+.wish-overlay-closing {
+  opacity: 0;
+}
+.wish-jar {
+  container-type: size;
+}
+.wish-paper {
+  transform: rotate(var(--r));
+  animation-name: wish-fall;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  animation-fill-mode: both;
+}
+.wish-lid {
+  animation: wish-seal 700ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+@keyframes wish-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wish-fall {
+  0% {
+    transform: translate(var(--dx), calc(var(--fall) * -1cqh)) rotate(var(--r0));
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--dx) * 0.35), calc(var(--fall) * -0.45cqh)) rotate(calc(var(--r) * -0.7));
+  }
+  82% {
+    transform: translate(0, 0.8cqh) rotate(var(--r));
+  }
+  100% {
+    transform: rotate(var(--r));
+  }
+}
+@keyframes wish-seal {
+  0% {
+    transform: translateY(-14cqh);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(0.6cqh);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}

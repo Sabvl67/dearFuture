@@ -261,6 +261,11 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> {
       boards: raw.boards.map((b) => (isLegacyBoard(b) ? migrateBoardV2(checkLegacyBoard(b), newId) : b)),
     };
   }
+  // 3 -> 4: projects gain jarPlayedAt. A backup with items has already had its first upload.
+  if (version < 4 && isObj(raw.project) && !("jarPlayedAt" in raw.project)) {
+    const started = Array.isArray(raw.items) && raw.items.length > 0;
+    raw = { ...raw, project: { ...raw.project, jarPlayedAt: started ? Date.now() : null } };
+  }
   return raw;
 }
 
@@ -288,6 +293,7 @@ export function parseBackup(json: string): BackupFile {
     createdAt: p.createdAt,
     updatedAt: isNum(p.updatedAt) ? p.updatedAt : Date.now(),
     reflection: checkReflection(p.reflection),
+    jarPlayedAt: isNum(p.jarPlayedAt) ? p.jarPlayedAt : null,
   };
   if (!Array.isArray(v.items) || !Array.isArray(v.themes) || !Array.isArray(v.boards) || !isObj(v.images)) {
     throw new BackupError("This backup is missing parts and can't be restored.");

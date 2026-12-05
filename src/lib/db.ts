@@ -50,6 +50,21 @@ export class DearFutureDB extends Dexie {
             p.schemaVersion = 3;
           });
       });
+    // Schema 4: projects gain jarPlayedAt. Projects that already hold items count as played,
+    // so returning users don't get the first-upload animation out of nowhere.
+    this.version(4)
+      .stores({})
+      .upgrade(async (tx) => {
+        const items: BasketItem[] = await tx.table("items").toArray();
+        const started = new Set(items.map((i) => i.projectId));
+        await tx
+          .table("projects")
+          .toCollection()
+          .modify((p: Project) => {
+            p.jarPlayedAt ??= started.has(p.id) ? Date.now() : null;
+            p.schemaVersion = 4;
+          });
+      });
   }
 }
 
