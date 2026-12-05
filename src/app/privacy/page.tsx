@@ -36,7 +36,8 @@ export default function PrivacyPage() {
       <p>
         When you add photos or write notes, Dear Future saves them in your browser&apos;s built-in storage (called
         IndexedDB) so your project is still there when you come back. This includes your original photos, small preview
-        copies, your notes, theme names and board layouts. This data is not sent to us or to anyone else.
+        copies, your notes, theme names and board layouts. If you turn on the page-turn sound, that choice is also saved
+        in your browser (in local storage). This data is not sent to us or to anyone else.
       </p>
       <p>
         Because it lives only in your browser, anyone who uses the same browser profile on your device can see it. You
@@ -47,9 +48,10 @@ export default function PrivacyPage() {
 
       <h2>Files you download</h2>
       <p>
-        The PDF of your board and the backup file are created in your browser and saved to your device. The backup file
-        contains your original photos and notes. Treat it like any other private file, and be careful who you share it
-        with.
+        The PDF of your board, page images, the flip-through video and the backup file are created in your browser and
+        saved to your device. If you use your device&apos;s Share button, the file goes only to the app you pick. The
+        backup file contains your original photos and notes. Treat it like any other private file, and be careful who
+        you share it with.
       </p>
 
       <h2>What our hosting provider sees</h2>
