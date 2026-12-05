@@ -174,7 +174,7 @@ export default function JournalPage() {
   if (pageCount === 0) {
     return (
       <div>
-        <h1 className="font-serif text-3xl">Your journal</h1>
+        <h1 className="font-display text-3xl">Your journal</h1>
         <p className="mt-4 text-muted">
           There are no pages yet. Lay out your board first, then come back to flip through it.
         </p>
@@ -191,7 +191,7 @@ export default function JournalPage() {
     <div className="pb-20 md:pb-0">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl">Your journal</h1>
+          <h1 className="font-display text-3xl">Your journal</h1>
           <p className="mt-2 max-w-2xl text-muted">
             Click or tap a page to turn it, or drag it to turn it slowly. On a keyboard, use the left and right arrow
             keys.
@@ -227,7 +227,7 @@ export default function JournalPage() {
         <section id="video" className="card scroll-mt-6 p-6 lg:col-span-2" aria-labelledby="video-heading">
           <div className="flex flex-col gap-6 sm:flex-row">
             <div className="flex-1">
-              <h2 id="video-heading" className="font-serif text-xl">
+              <h2 id="video-heading" className="font-display text-xl">
                 Flip-through video for TikTok
               </h2>
               <p className="mt-2 text-sm text-muted">
@@ -311,7 +311,7 @@ export default function JournalPage() {
         </section>
 
         <section className="card p-6" aria-labelledby="cover-heading">
-          <h2 id="cover-heading" className="font-serif text-xl">
+          <h2 id="cover-heading" className="font-display text-xl">
             Cover
           </h2>
           <div className="mt-4 space-y-4">
@@ -346,7 +346,7 @@ export default function JournalPage() {
         </section>
 
         <section id="save" className="card scroll-mt-6 p-6" aria-labelledby="save-heading">
-          <h2 id="save-heading" className="font-serif text-xl">
+          <h2 id="save-heading" className="font-display text-xl">
             Save pages as images
           </h2>
           <p className="mt-2 text-sm text-muted">

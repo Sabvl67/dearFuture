@@ -1,19 +1,22 @@
 @import "tailwindcss";
 
-/* Calm neutrals with one restrained accent. Refine later; keep tokens here. */
+/* Calm, warm neutrals with one restrained accent (sage). Keep tokens here. */
 @theme {
-  --color-paper: #fafaf7;
+  --color-paper: #f7f5f0;
   --color-surface: #ffffff;
-  --color-ink: #1f2421;
-  --color-muted: #5f6661;
-  --color-line: #e3e2dc;
+  --color-ink: #1c1f1d;
+  --color-muted: #5b625d;
+  --color-line: #e4e1d8;
   --color-accent: #4a6656;
   --color-accent-strong: #3b5345;
-  --color-accent-soft: #e9efea;
-  --color-note: #f4f3ee;
+  --color-accent-soft: #e7eee8;
+  --color-note: #f2f0ea;
   --color-danger: #9f3a2c;
+  /* Journal pages, covers and the PDF use Georgia so screen and print match. */
   --font-serif: Georgia, "Times New Roman", serif;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Interface headings and body text. */
+  --font-display: var(--font-display-face), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-sans-face), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 html {
@@ -26,9 +29,18 @@ body {
   background: var(--color-paper);
 }
 
+h1.font-display,
+h2.font-display {
+  letter-spacing: -0.01em;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-accent-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -40,12 +52,56 @@ body {
   }
 }
 
+/*
+ * Soft mesh gradient: sage, sand, mist and a hint of clay over warm paper, with a faint grain.
+ * Static on purpose (no moving blobs). Text sits on the light parts, so contrast stays high.
+ */
+.mesh {
+  position: relative;
+  isolation: isolate;
+  background-color: #f6f3ec;
+  background-image:
+    linear-gradient(to bottom, transparent 82%, var(--color-paper)),
+    radial-gradient(at 8% 12%, rgb(211 225 212 / 0.95) 0, transparent 46%),
+    radial-gradient(at 92% 6%, rgb(236 225 202 / 0.95) 0, transparent 44%),
+    radial-gradient(at 84% 82%, rgb(210 223 233 / 0.9) 0, transparent 48%),
+    radial-gradient(at 18% 94%, rgb(240 221 207 / 0.7) 0, transparent 42%),
+    radial-gradient(at 50% 50%, rgb(250 248 243 / 0.9) 0, transparent 60%);
+}
+.mesh::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNjAnIGhlaWdodD0nMTYwJz48ZmlsdGVyIGlkPSduJz48ZmVUdXJidWxlbmNlIHR5cGU9J2ZyYWN0YWxOb2lzZScgYmFzZUZyZXF1ZW5jeT0nLjknIG51bU9jdGF2ZXM9JzInIHN0aXRjaFRpbGVzPSdzdGl0Y2gnLz48ZmVDb2xvck1hdHJpeCB2YWx1ZXM9JzAgMCAwIDAgMC40NSAwIDAgMCAwIDAuNCAwIDAgMCAwIDAuMyAwIDAgMCAuMDYgMCcvPjwvZmlsdGVyPjxyZWN0IHdpZHRoPScxMDAlJyBoZWlnaHQ9JzEwMCUnIGZpbHRlcj0ndXJsKCNuKScvPjwvc3ZnPg==);
+}
+.mesh-soft {
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(at 0% 0%, rgb(222 232 223 / 0.7) 0, transparent 40%),
+    radial-gradient(at 100% 0%, rgb(238 230 212 / 0.6) 0, transparent 36%);
+  background-repeat: no-repeat;
+  background-size: 100% 520px;
+}
+
+/* A gentle fade when moving between steps. Opacity only: a transform here would break fixed bars inside. */
+.page-enter {
+  animation: page-enter 240ms ease-out backwards;
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-note disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-ink shadow-[0_1px_0_rgb(28_31_29/0.04)] transition-[background-color,box-shadow,transform] duration-150 hover:bg-note active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0;
   }
   .btn-primary {
-    @apply border-accent bg-accent text-white hover:bg-accent-strong;
+    @apply border-accent-strong bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_2px_rgb(28_31_29/0.18),0_6px_16px_-8px_rgb(59_83_69/0.6)] hover:bg-accent-strong;
   }
   .btn-danger {
     @apply border-danger text-danger hover:bg-red-50;
@@ -57,7 +113,7 @@ body {
     @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted;
   }
   .card {
-    @apply rounded-lg border border-line bg-surface;
+    @apply rounded-lg border border-line bg-surface shadow-[0_1px_2px_rgb(28_31_29/0.04)];
   }
   .label {
     @apply mb-1 block text-sm font-medium text-ink;
@@ -66,8 +122,8 @@ body {
 
 /* Long-form text on the legal pages */
 .legal h2 {
-  font-family: var(--font-serif);
-  font-size: 1.375rem;
+  font-family: var(--font-display);
+  font-size: 1.625rem;
   margin-top: 2.5rem;
 }
 .legal h3 {

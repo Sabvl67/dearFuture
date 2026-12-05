@@ -89,7 +89,7 @@ export function WishingJar({ total, done, finished, onClosed }: Props) {
         phase === "closing" ? "wish-overlay-closing" : ""
       }`}
     >
-      <h2 id="jar-title" className="font-serif text-2xl">
+      <h2 id="jar-title" className="font-display text-2xl">
         Into the jar they go
       </h2>
       <p className="mt-1 text-sm text-muted">Each photo is folded into a wish and saved on this device.</p>
@@ -184,7 +184,7 @@ export function WishingJar({ total, done, finished, onClosed }: Props) {
         )}
       </div>
 
-      <p className="mt-6 font-serif text-lg" role="status" aria-live="polite">
+      <p className="mt-6 font-display text-lg" role="status" aria-live="polite">
         {status}
       </p>
       <div className="mt-3 h-1 w-56 overflow-hidden rounded-full bg-line sm:w-64">

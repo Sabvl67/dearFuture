@@ -10,7 +10,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
 
   return (
     <main className="mx-auto max-w-xl px-4 py-24 text-center">
-      <h1 className="font-serif text-3xl">Something went wrong</h1>
+      <h1 className="font-display text-3xl">Something went wrong</h1>
       <p className="mt-3 text-muted">
         This page hit an error. Your project is saved in this browser and hasn&apos;t been changed.
       </p>

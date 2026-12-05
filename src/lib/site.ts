@@ -12,12 +12,12 @@ export const SITE_DESCRIPTION =
 export const LEGAL_LAST_UPDATED = "December 4, 2026";
 export const MIN_AGE = 13;
 
-// src/app/opengraph-image.png. Pages that set their own openGraph lose the file-based image, so pageMeta adds it back.
+// src/app/opengraph-image.jpg. Pages that set their own openGraph lose the file-based image, so pageMeta adds it back.
 const SHARE_IMAGE = {
-  url: "/opengraph-image.png",
+  url: "/opengraph-image.jpg",
   width: 1200,
   height: 630,
-  alt: "Dear Future: make a vision board from the photos and notes you already have.",
+  alt: "Dear Future: an open journal with goal cards, washi tape and drawn photos.",
 };
 
 // Per-page metadata. Open Graph and Twitter fields are set too, because Next.js

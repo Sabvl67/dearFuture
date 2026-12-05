@@ -77,7 +77,7 @@ export default function BasketPage() {
 
   return (
     <div>
-      <h1 className="font-serif text-3xl">Your basket</h1>
+      <h1 className="font-display text-3xl">Your basket</h1>
       <p className="mt-2 max-w-2xl text-muted">
         Drop in your photographs, screenshots, wishes and little ideas. They don&apos;t have to make sense yet.
       </p>
@@ -98,7 +98,7 @@ export default function BasketPage() {
             dragging ? "border-accent bg-accent-soft" : ""
           }`}
         >
-          <p className="font-serif text-xl">
+          <p className="font-display text-xl">
             <span className="hidden sm:inline">Drop photos here</span>
             <span className="sm:hidden">Add your photos</span>
           </p>

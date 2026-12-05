@@ -127,10 +127,10 @@ export default function FinishPage() {
 
   return (
     <div>
-      <h1 className="font-serif text-3xl">Download</h1>
+      <h1 className="font-display text-3xl">Download</h1>
 
       <section className="card mt-6 p-6" aria-labelledby="pdf-heading">
-        <h2 id="pdf-heading" className="font-serif text-xl">
+        <h2 id="pdf-heading" className="font-display text-xl">
           Printable PDF
         </h2>
         {!board || placedCount === 0 ? (
@@ -180,7 +180,7 @@ export default function FinishPage() {
       </section>
 
       <section className="card mt-6 p-6" aria-labelledby="backup-heading">
-        <h2 id="backup-heading" className="font-serif text-xl">
+        <h2 id="backup-heading" className="font-display text-xl">
           Back up your project
         </h2>
         <p className="mt-2 max-w-2xl text-sm text-muted">
