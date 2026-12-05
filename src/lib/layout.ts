@@ -1,6 +1,7 @@
-// Deterministic layout engine. No AI: given ordered items and a template, return slot rectangles.
+// Deterministic layout engine. No AI: given ordered items and a template, return rectangles.
+// The journal editor uses these as a starting arrangement that the user then moves freely.
 // All rects are fractions of the full page, so the same numbers drive the screen preview and the PDF.
-import type { BasketItem, BoardSlot, Orientation, PageSize, Rect, TemplateId, Theme } from "./types";
+import type { BasketItem, Orientation, PageSize, Rect, TemplateId, Theme } from "./types";
 
 /** Page sizes in PDF points (1/72 inch). */
 const PAGE_POINTS: Record<PageSize, { w: number; h: number }> = {
@@ -16,19 +17,6 @@ export function pageDims(size: PageSize, orientation: Orientation) {
 // ---------------------------------------------------------------------------
 // Templates
 
-export interface TemplateStyle {
-  /** Page background. */
-  background: string;
-  /** Background behind notes. */
-  noteBackground: string;
-  ink: string;
-  titleFont: "serif" | "sans";
-  titleAlign: "center" | "left";
-  titleUppercase: boolean;
-  /** Largest title size in points. */
-  titleSizePt: number;
-}
-
 export interface TemplateSpec {
   id: TemplateId;
   label: string;
@@ -36,14 +24,7 @@ export interface TemplateSpec {
   marginPt: number;
   titlePt: number;
   gapPt: number;
-  style: TemplateStyle;
 }
-
-const INK = "#1f2421";
-const IVORY = "#fbf9f4";
-const SAND = "#f1ece2";
-const SAGE_TINT = "#eef1ec";
-const NOTE = "#f4f3ee";
 
 export const TEMPLATES: TemplateSpec[] = [
   {
@@ -53,15 +34,6 @@ export const TEMPLATES: TemplateSpec[] = [
     marginPt: 36,
     titlePt: 54,
     gapPt: 8,
-    style: {
-      background: "#ffffff",
-      noteBackground: NOTE,
-      ink: INK,
-      titleFont: "serif",
-      titleAlign: "center",
-      titleUppercase: false,
-      titleSizePt: 26,
-    },
   },
   {
     id: "grid",
@@ -70,15 +42,6 @@ export const TEMPLATES: TemplateSpec[] = [
     marginPt: 36,
     titlePt: 54,
     gapPt: 8,
-    style: {
-      background: "#ffffff",
-      noteBackground: NOTE,
-      ink: INK,
-      titleFont: "serif",
-      titleAlign: "center",
-      titleUppercase: false,
-      titleSizePt: 26,
-    },
   },
   {
     id: "editorial",
@@ -87,15 +50,6 @@ export const TEMPLATES: TemplateSpec[] = [
     marginPt: 32,
     titlePt: 64,
     gapPt: 10,
-    style: {
-      background: "#ffffff",
-      noteBackground: SAND,
-      ink: INK,
-      titleFont: "sans",
-      titleAlign: "left",
-      titleUppercase: true,
-      titleSizePt: 30,
-    },
   },
   {
     id: "mosaic",
@@ -104,15 +58,6 @@ export const TEMPLATES: TemplateSpec[] = [
     marginPt: 28,
     titlePt: 50,
     gapPt: 5,
-    style: {
-      background: SAND,
-      noteBackground: "#ffffff",
-      ink: INK,
-      titleFont: "serif",
-      titleAlign: "center",
-      titleUppercase: false,
-      titleSizePt: 24,
-    },
   },
   {
     id: "centerpiece",
@@ -121,15 +66,6 @@ export const TEMPLATES: TemplateSpec[] = [
     marginPt: 36,
     titlePt: 54,
     gapPt: 8,
-    style: {
-      background: SAGE_TINT,
-      noteBackground: "#ffffff",
-      ink: INK,
-      titleFont: "serif",
-      titleAlign: "center",
-      titleUppercase: false,
-      titleSizePt: 26,
-    },
   },
   {
     id: "minimal",
@@ -138,15 +74,6 @@ export const TEMPLATES: TemplateSpec[] = [
     marginPt: 64,
     titlePt: 70,
     gapPt: 20,
-    style: {
-      background: IVORY,
-      noteBackground: NOTE,
-      ink: INK,
-      titleFont: "serif",
-      titleAlign: "center",
-      titleUppercase: false,
-      titleSizePt: 22,
-    },
   },
 ];
 
@@ -381,17 +308,16 @@ const ENGINES: Record<TemplateId, (items: LayoutItem[], area: Rect, ctx: Ctx) =>
   minimal: (items, area, ctx) => gridIn(items.length, area, ctx),
 };
 
-export function layoutBoard(
+/** One rect per item, in item order, inside the template's content area. */
+export function layoutRects(
   templateId: TemplateId,
   items: LayoutItem[],
   size: PageSize,
   orientation: Orientation,
-  makeId: () => string,
-): BoardSlot[] {
+): Rect[] {
   if (items.length === 0) return [];
   const frame = pageFrame(size, orientation, templateId);
-  const rects = ENGINES[templateId](items, frame.content, { frame });
-  return rects.map((rect, i) => ({ ...rect, id: makeId(), itemId: items[i]?.id ?? null }));
+  return ENGINES[templateId](items, frame.content, { frame });
 }
 
 /**

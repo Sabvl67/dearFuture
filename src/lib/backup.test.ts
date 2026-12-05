@@ -46,13 +46,31 @@ const data: ProjectData = {
       id: "b1",
       projectId: "p1",
       title: "Board",
-      templateId: "grid",
       pageSize: "letter",
       orientation: "portrait",
       updatedAt: 3,
-      slots: [
-        { id: "s1", x: 0.1, y: 0.1, w: 0.4, h: 0.4, itemId: "i2" },
-        { id: "s2", x: 0.5, y: 0.1, w: 0.4, h: 0.4, itemId: "missing" },
+      pages: [
+        {
+          id: "pg1",
+          paper: "dots",
+          elements: [
+            { id: "e1", kind: "item", itemId: "i2", frame: "polaroid", x: 0.1, y: 0.1, w: 0.4, h: 0.4, rotation: -2 },
+            { id: "e2", kind: "item", itemId: "missing", frame: "none", x: 0.5, y: 0.1, w: 0.4, h: 0.4, rotation: 0 },
+            {
+              id: "e3",
+              kind: "text",
+              style: "todo",
+              text: "Book flights",
+              color: "sage",
+              sizePt: 12,
+              x: 0.1,
+              y: 0.6,
+              w: 0.3,
+              h: 0.2,
+              rotation: 1,
+            },
+          ],
+        },
       ],
     },
   ],
@@ -68,7 +86,8 @@ describe("backup round trip", () => {
     expect(back.items).toHaveLength(2);
     expect(back.items[0]).toMatchObject({ kind: "note", text: "Learn French ✨ 学习" });
     expect(back.items[1]!.themeIds).toEqual(["t1"]);
-    expect(back.boards[0]!.slots[1]!.itemId).toBeNull();
+    expect(back.boards[0]!.pages[0]!.elements.map((e) => e.id)).toEqual(["e1", "e3"]);
+    expect(back.boards[0]!.pages[0]!.elements[1]).toMatchObject({ kind: "text", style: "todo", color: "sage" });
     expect(Buffer.from(back.images.i2!.data, "base64")).toEqual(Buffer.from([1, 2, 3]));
   });
 
@@ -88,6 +107,42 @@ describe("backup round trip", () => {
     const back = parseBackup(JSON.stringify(f));
     expect(back.schemaVersion).toBe(SCHEMA_VERSION);
     expect(back.project.reflection).toEqual(emptyReflection());
+  });
+
+  it("upgrades a version 2 board with slots into one journal page", async () => {
+    const f = JSON.parse(await buildBackupBlob(data, images).text());
+    f.schemaVersion = 2;
+    f.boards = [
+      {
+        id: "b1",
+        projectId: "p1",
+        title: "Board",
+        templateId: "grid",
+        pageSize: "a4",
+        orientation: "portrait",
+        updatedAt: 3,
+        slots: [
+          { id: "s1", x: 0.1, y: 0.1, w: 0.4, h: 0.4, itemId: "i2" },
+          { id: "s2", x: 0.5, y: 0.1, w: 0.4, h: 0.4, itemId: null },
+        ],
+      },
+    ];
+    const board = parseBackup(JSON.stringify(f)).boards[0]!;
+    expect(board.pages).toHaveLength(1);
+    expect(board.pageSize).toBe("a4");
+    const [photo, heading] = board.pages[0]!.elements;
+    expect(photo).toMatchObject({ kind: "item", itemId: "i2", x: 0.1, rotation: 0 });
+    expect(heading).toMatchObject({ kind: "text", style: "heading", text: "Board" });
+  });
+
+  it("drops unknown element kinds and outside sticker URLs instead of failing", async () => {
+    const f = JSON.parse(await buildBackupBlob(data, images).text());
+    const els = f.boards[0].pages[0].elements;
+    els.push({ id: "x1", kind: "hologram", x: 0, y: 0, w: 0.1, h: 0.1 });
+    els.push({ id: "x2", kind: "sticker", src: "https://example.com/a.svg", alt: "", x: 0, y: 0, w: 0.1, h: 0.1 });
+    els.push({ id: "x3", kind: "sticker", src: "/stickers/tape-1.svg", alt: "Tape", x: 0, y: 0, w: 0.1, h: 0.1 });
+    const ids = parseBackup(JSON.stringify(f)).boards[0]!.pages[0]!.elements.map((e) => e.id);
+    expect(ids).toEqual(["e1", "e3", "x3"]);
   });
 
   it("works with no images", async () => {

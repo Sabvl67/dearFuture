@@ -26,7 +26,7 @@ const steps = [
   {
     n: 3,
     title: "Arrange",
-    body: "Pick a layout. Your themes are placed on the board for you, and you can swap anything.",
+    body: "Your photos land on journal pages, theme by theme. Move, tilt and layer anything, and add notes and to-do lists.",
   },
   { n: 4, title: "Print", body: "Download a Letter or A4 PDF, plus a backup file of your project." },
 ];

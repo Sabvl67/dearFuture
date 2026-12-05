@@ -5,6 +5,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { StepFooter } from "@/components/StudioShell";
 import { BackupError, backupFileName } from "@/lib/backup";
 import { download } from "@/lib/download";
+import { elementCount } from "@/lib/journal";
 import { exportBoardPdf, lowResolutionItems } from "@/lib/pdf";
 import { useStore } from "@/lib/store";
 
@@ -30,7 +31,7 @@ export default function FinishPage() {
   const [resetMsg, setResetMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const placedCount = board?.slots.filter((s) => s.itemId).length ?? 0;
+  const placedCount = board ? elementCount(board) : 0;
   const lowRes = board ? lowResolutionItems(board, items) : [];
   const title = project?.title ?? "vision";
 
@@ -134,17 +135,18 @@ export default function FinishPage() {
         </h2>
         {!board || placedCount === 0 ? (
           <p className="mt-2 text-muted">
-            Your board is empty.{" "}
+            Your journal is empty.{" "}
             <Link href="/board/" className="underline">
-              Lay out your board
+              Lay out your journal
             </Link>{" "}
             first.
           </p>
         ) : (
           <>
             <p className="mt-2 text-sm text-muted">
-              {placedCount} item{placedCount === 1 ? "" : "s"} on one {board.pageSize === "letter" ? "US Letter" : "A4"}{" "}
-              {board.orientation} page.
+              {placedCount} item{placedCount === 1 ? "" : "s"} on {board.pages.length}{" "}
+              {board.pageSize === "letter" ? "US Letter" : "A4"} {board.orientation} page
+              {board.pages.length === 1 ? "" : "s"}.
             </p>
             {lowRes.length > 0 && (
               <p className="mt-2 text-sm text-danger">
