@@ -186,7 +186,12 @@ export function buildBlueprint({ project, items, themes, options, now = new Date
   const excluded = new Set(options.excludedThemeIds);
   const ordered = [...items].sort((a, b) => a.order - b.order);
   const included = [...themes].sort((a, b) => a.order - b.order).filter((t) => !excluded.has(t.id));
-  const groups = included.map((t) => group(t.name, ordered.filter((i) => i.themeIds.includes(t.id))));
+  const groups = included.map((t) =>
+    group(
+      t.name,
+      ordered.filter((i) => i.themeIds.includes(t.id)),
+    ),
+  );
   const unsortedItems = ordered.filter((i) => !i.themeIds.some((id) => themeIds.has(id)));
   const unsorted = options.includeUnsorted ? group("Not sorted into a theme yet", unsortedItems) : null;
   const hasUnsorted = unsorted && (unsorted.notes.length || unsorted.photos.length || unsorted.uncaptioned);
@@ -221,7 +226,12 @@ export function buildBlueprint({ project, items, themes, options, now = new Date
       out.push(`### ${section.heading}`, "", value ? block(value) : NOT_SPECIFIED, "");
     }
   } else {
-    out.push("## My reflection", "", "Left out on purpose. Ask me about my situation, constraints and priorities if you need them.", "");
+    out.push(
+      "## My reflection",
+      "",
+      "Left out on purpose. Ask me about my situation, constraints and priorities if you need them.",
+      "",
+    );
   }
 
   out.push("## Open questions", "");
@@ -234,9 +244,21 @@ export function buildBlueprint({ project, items, themes, options, now = new Date
     out.push("None listed.", "");
   }
 
-  out.push(`## Instructions for AI: ${mode.label}`, "", mode.instructions, "", ...GROUND_RULES.map((r) => `- ${r}`), "");
+  out.push(
+    `## Instructions for AI: ${mode.label}`,
+    "",
+    mode.instructions,
+    "",
+    ...GROUND_RULES.map((r) => `- ${r}`),
+    "",
+  );
 
-  return out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
+  return (
+    out
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trimEnd() + "\n"
+  );
 }
 
 function missingInfo(reflection: Reflection, options: BlueprintOptions, groups: Group[]): string[] {

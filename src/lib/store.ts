@@ -1,18 +1,11 @@
 "use client";
 // App state (Zustand) mirrored to IndexedDB (Dexie). Every action updates memory first, then saves.
 import { create } from "zustand";
-import {
-  BackupError,
-  base64ToBlob,
-  blobToBase64,
-  buildBackupBlob,
-  parseBackup,
-  type EncodedImage,
-} from "./backup";
+import { BackupError, base64ToBlob, blobToBase64, buildBackupBlob, parseBackup, type EncodedImage } from "./backup";
 import { blobKey, getDB } from "./db";
 import { newId } from "./ids";
-import { decode, makeThumbnail, MAX_ITEMS, sha256, validateFile } from "./images";
-import { layoutBoard, orderItemsForBoard } from "./layout";
+import { convertHeic, decode, isHeicLike, makeThumbnail, MAX_ITEMS, sha256, validateFile } from "./images";
+import { layoutBoard, orderItemsForBoard, suggestTemplate, toLayoutItems } from "./layout";
 import {
   SCHEMA_VERSION,
   type BasketItem,
@@ -37,6 +30,14 @@ export interface AddFilesResult {
   errors: string[];
 }
 
+export interface RestoreResult {
+  /** Photos that were in the backup but couldn't be read. */
+  skipped: number;
+}
+
+/** done/total plus an optional note on what is happening right now. */
+export type ProgressFn = (done: number, total: number, note?: string) => void;
+
 interface State {
   status: Status;
   loadError: string | null;
@@ -51,7 +52,7 @@ interface State {
   updateProject: (patch: Partial<Pick<Project, "title" | "period">>) => Promise<void>;
   updateReflection: (patch: Partial<Reflection>) => Promise<void>;
 
-  addFiles: (files: File[], onProgress?: (done: number, total: number) => void) => Promise<AddFilesResult>;
+  addFiles: (files: File[], onProgress?: ProgressFn) => Promise<AddFilesResult>;
   addNote: (text: string) => Promise<void>;
   updateItem: (id: ID, patch: { caption?: string; text?: string }) => Promise<void>;
   removeItem: (id: ID) => Promise<void>;
@@ -68,8 +69,8 @@ interface State {
   setSlotItem: (slotId: ID, itemId: ID | null) => Promise<void>;
 
   getOriginal: (itemId: ID) => Promise<Blob | undefined>;
-  exportBackup: () => Promise<Blob>;
-  restoreBackup: (file: File) => Promise<void>;
+  exportBackup: (onProgress?: ProgressFn) => Promise<Blob>;
+  restoreBackup: (file: File, onProgress?: ProgressFn) => Promise<RestoreResult>;
   startOver: () => Promise<void>;
 }
 
@@ -194,10 +195,15 @@ export const useStore = create<State>()((set, get) => {
       requestPersistence();
       const errors: string[] = [];
       let added = 0;
-      const seen = new Set(get().items.filter((i): i is ImageItem => i.kind === "image").map((i) => i.hash));
+      const seen = new Set(
+        get()
+          .items.filter((i): i is ImageItem => i.kind === "image")
+          .map((i) => i.hash),
+      );
       const db = getDB();
       // One file at a time keeps memory flat for big batches on phones.
-      for (const [index, file] of files.entries()) {
+      for (const [index, original] of files.entries()) {
+        let file = original;
         onProgress?.(index, files.length);
         if (get().items.length >= MAX_ITEMS) {
           errors.push(`The basket holds up to ${MAX_ITEMS} items. ${files.length - index} file(s) were not added.`);
@@ -209,10 +215,15 @@ export const useStore = create<State>()((set, get) => {
           continue;
         }
         try {
+          // Hash the file as picked, so picking the same HEIC twice is still caught.
           const hash = await sha256(file);
           if (seen.has(hash)) {
             errors.push(`${file.name} is already in your basket, so it was skipped.`);
             continue;
+          }
+          if (isHeicLike(file)) {
+            onProgress?.(index, files.length, `Converting ${file.name} from iPhone format…`);
+            file = await convertHeic(file);
           }
           const bitmap = await decode(file);
           const thumb = await makeThumbnail(bitmap);
@@ -323,7 +334,12 @@ export const useStore = create<State>()((set, get) => {
       const { project, themes } = get();
       const trimmed = name.trim().slice(0, 80);
       if (!project || !trimmed) return null;
-      const theme: Theme = { id: newId(), projectId: project.id, name: trimmed, order: (themes.at(-1)?.order ?? 0) + 1 };
+      const theme: Theme = {
+        id: newId(),
+        projectId: project.id,
+        name: trimmed,
+        order: (themes.at(-1)?.order ?? 0) + 1,
+      };
       set({ themes: [...themes, theme] });
       await getDB().themes.put(theme);
       await touch();
@@ -365,10 +381,10 @@ export const useStore = create<State>()((set, get) => {
     buildBoard: async (opts = {}) => {
       const { project, items, themes, board } = get();
       if (!project) return;
-      const templateId = opts.templateId ?? board?.templateId ?? "collage";
+      const ordered = toLayoutItems(orderItemsForBoard(items, themes));
+      const templateId = opts.templateId ?? board?.templateId ?? suggestTemplate(ordered);
       const pageSize = opts.pageSize ?? board?.pageSize ?? "letter";
       const orientation = opts.orientation ?? board?.orientation ?? "portrait";
-      const ordered = orderItemsForBoard(items, themes).map((i) => i.id);
       const next: Board = {
         id: board?.id ?? newId(),
         projectId: project.id,
@@ -417,31 +433,46 @@ export const useStore = create<State>()((set, get) => {
 
     getOriginal: async (itemId) => (await getDB().blobs.get(blobKey(itemId, "original")))?.blob,
 
-    exportBackup: async () => {
+    exportBackup: async (onProgress) => {
       const { project, items, themes, board } = get();
       if (!project) throw new Error("Nothing to back up yet.");
       const images: Record<string, EncodedImage> = {};
-      for (const item of items) {
-        if (item.kind !== "image") continue;
+      const photos = items.filter((i): i is ImageItem => i.kind === "image");
+      for (const [index, item] of photos.entries()) {
+        onProgress?.(index, photos.length);
         const blob = await get().getOriginal(item.id);
         if (blob) images[item.id] = { mimeType: item.mimeType, data: await blobToBase64(blob) };
       }
+      onProgress?.(photos.length, photos.length);
       return buildBackupBlob({ project, items, themes, boards: board ? [board] : [] }, images);
     },
 
-    restoreBackup: async (file) => {
+    restoreBackup: async (file, onProgress) => {
       if (file.size > 2_500 * 1024 * 1024) throw new BackupError("This file is too large to restore in a browser.");
       const backup = parseBackup(await file.text());
       const db = getDB();
       const blobs: StoredBlob[] = [];
-      for (const item of backup.items) {
-        if (item.kind !== "image") continue;
+      const photos = backup.items.filter((i): i is ImageItem => i.kind === "image");
+      const unreadable = new Set<ID>();
+      for (const [index, item] of photos.entries()) {
+        onProgress?.(index, photos.length);
         const enc = backup.images[item.id];
-        if (!enc) continue;
-        const original = base64ToBlob(enc.data, enc.mimeType);
-        const bitmap = await decode(original);
-        const thumb = await makeThumbnail(bitmap);
-        bitmap.close();
+        if (!enc) {
+          unreadable.add(item.id);
+          continue;
+        }
+        let original: Blob;
+        let thumb: Blob;
+        try {
+          original = base64ToBlob(enc.data, enc.mimeType);
+          const bitmap = await decode(original);
+          thumb = await makeThumbnail(bitmap);
+          bitmap.close();
+        } catch {
+          // One damaged photo shouldn't block the rest of the project.
+          unreadable.add(item.id);
+          continue;
+        }
         blobs.push(
           { key: blobKey(item.id, "original"), itemId: item.id, variant: "original" as const, blob: original },
           { key: blobKey(item.id, "thumb"), itemId: item.id, variant: "thumb" as const, blob: thumb },
@@ -449,20 +480,39 @@ export const useStore = create<State>()((set, get) => {
       }
       // Replace everything in one transaction so a failed restore leaves the old project intact.
       await db.transaction("rw", [db.projects, db.items, db.blobs, db.themes, db.boards], async () => {
-        await Promise.all([db.projects.clear(), db.items.clear(), db.blobs.clear(), db.themes.clear(), db.boards.clear()]);
+        await Promise.all([
+          db.projects.clear(),
+          db.items.clear(),
+          db.blobs.clear(),
+          db.themes.clear(),
+          db.boards.clear(),
+        ]);
         await db.projects.put(backup.project);
-        await db.items.bulkPut(backup.items);
+        await db.items.bulkPut(backup.items.filter((i) => !unreadable.has(i.id)));
         await db.blobs.bulkPut(blobs);
         await db.themes.bulkPut(backup.themes);
-        await db.boards.bulkPut(backup.boards);
+        await db.boards.bulkPut(
+          backup.boards.map((b) => ({
+            ...b,
+            slots: b.slots.map((sl) => (sl.itemId && unreadable.has(sl.itemId) ? { ...sl, itemId: null } : sl)),
+          })),
+        );
       });
+      onProgress?.(photos.length, photos.length);
       await load();
+      return { skipped: unreadable.size };
     },
 
     startOver: async () => {
       const db = getDB();
       await db.transaction("rw", [db.projects, db.items, db.blobs, db.themes, db.boards], async () => {
-        await Promise.all([db.projects.clear(), db.items.clear(), db.blobs.clear(), db.themes.clear(), db.boards.clear()]);
+        await Promise.all([
+          db.projects.clear(),
+          db.items.clear(),
+          db.blobs.clear(),
+          db.themes.clear(),
+          db.boards.clear(),
+        ]);
       });
       await load();
     },

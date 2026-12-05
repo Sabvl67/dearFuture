@@ -35,6 +35,11 @@ export function pageMeta(title: string, description: string, path: string) {
       url: path,
       images: [SHARE_IMAGE],
     },
-    twitter: { card: "summary_large_image" as const, title: `${title} | ${SITE_NAME}`, description, images: [SHARE_IMAGE] },
+    twitter: {
+      card: "summary_large_image" as const,
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      images: [SHARE_IMAGE],
+    },
   };
 }

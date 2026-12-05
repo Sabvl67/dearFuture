@@ -14,7 +14,16 @@ const data: ProjectData = {
     reflection: { ...emptyReflection(), vision: "Calmer, more outside", constraints: "5 hours a week" },
   },
   items: [
-    { id: "i1", projectId: "p1", kind: "note", text: "Learn French ✨ 学习", themeIds: ["t1"], caption: "", order: 1, createdAt: 1 },
+    {
+      id: "i1",
+      projectId: "p1",
+      kind: "note",
+      text: "Learn French ✨ 学习",
+      themeIds: ["t1"],
+      caption: "",
+      order: 1,
+      createdAt: 1,
+    },
     {
       id: "i2",
       projectId: "p1",
@@ -65,7 +74,11 @@ describe("backup round trip", () => {
 
   it("keeps reflection answers", async () => {
     const back = parseBackup(await buildBackupBlob(data, images).text());
-    expect(back.project.reflection).toEqual({ ...emptyReflection(), vision: "Calmer, more outside", constraints: "5 hours a week" });
+    expect(back.project.reflection).toEqual({
+      ...emptyReflection(),
+      vision: "Calmer, more outside",
+      constraints: "5 hours a week",
+    });
   });
 
   it("upgrades a version 1 backup with an empty reflection", async () => {
@@ -105,10 +118,15 @@ describe("parseBackup rejects bad files", () => {
 });
 
 describe("helpers", () => {
-  it("file name", () => expect(backupFileName("My 2027 Vision!", new Date("2026-12-04T10:00:00Z"))).toBe("dear-future-my-2027-vision-2026-12-04.json"));
+  it("file name", () =>
+    expect(backupFileName("My 2027 Vision!", new Date("2026-12-04T10:00:00Z"))).toBe(
+      "dear-future-my-2027-vision-2026-12-04.json",
+    ));
   it("validateFile", () => {
     expect(validateFile({ name: "a.jpg", type: "image/jpeg", size: 100 }).ok).toBe(true);
-    expect(validateFile({ name: "a.heic", type: "image/heic", size: 100 }).ok).toBe(false);
+    // HEIC is accepted at the door and converted to JPEG before it's stored.
+    expect(validateFile({ name: "a.heic", type: "image/heic", size: 100 }).ok).toBe(true);
+    expect(validateFile({ name: "a.pdf", type: "application/pdf", size: 100 }).ok).toBe(false);
     expect(validateFile({ name: "a.png", type: "image/png", size: 11 * 1024 * 1024 }).ok).toBe(false);
   });
 });

@@ -46,9 +46,5 @@ export function LegalPage({ title, children }: { title: string; children: React.
 
 // Marks text the owner must fill in before launch. Easy to grep for: "To fill in".
 export function Fill({ children }: { children: React.ReactNode }) {
-  return (
-    <mark className="rounded bg-accent-soft px-1 text-accent-strong">
-      [To fill in: {children}]
-    </mark>
-  );
+  return <mark className="rounded bg-accent-soft px-1 text-accent-strong">[To fill in: {children}]</mark>;
 }

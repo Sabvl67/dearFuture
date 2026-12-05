@@ -1,5 +1,6 @@
 // Portable project backup as one JSON file. Browser storage can be wiped, so this is the safety net.
 import { ACCEPTED_TYPES } from "./images";
+import { isTemplateId } from "./layout";
 import {
   emptyReflection,
   REFLECTION_KEYS,
@@ -65,7 +66,14 @@ const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(isSt
 const clampText = (s: string, max: number) => s.slice(0, max);
 
 function checkItem(v: unknown): BasketItem {
-  if (!isObj(v) || !isStr(v.id) || !isStr(v.projectId) || !isStrArr(v.themeIds) || !isNum(v.order) || !isNum(v.createdAt)) {
+  if (
+    !isObj(v) ||
+    !isStr(v.id) ||
+    !isStr(v.projectId) ||
+    !isStrArr(v.themeIds) ||
+    !isNum(v.order) ||
+    !isNum(v.createdAt)
+  ) {
     throw new BackupError("A basket item in this backup is damaged.");
   }
   const base = {
@@ -114,7 +122,7 @@ function checkBoard(v: unknown): Board {
     !isStr(v.id) ||
     !isStr(v.projectId) ||
     !isStr(v.title) ||
-    !(v.templateId === "grid" || v.templateId === "collage") ||
+    !isTemplateId(v.templateId) ||
     !(v.pageSize === "letter" || v.pageSize === "a4") ||
     !(v.orientation === "portrait" || v.orientation === "landscape") ||
     !Array.isArray(v.slots)
@@ -227,7 +235,11 @@ export function parseBackup(json: string): BackupFile {
 }
 
 export function backupFileName(title: string, now = new Date()): string {
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "vision";
+  const slug =
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "vision";
   return `dear-future-${slug}-${now.toISOString().slice(0, 10)}.json`;
 }
 

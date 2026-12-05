@@ -9,13 +9,21 @@ export default function NotFound() {
       <h1 className="font-serif text-3xl">This page doesn&apos;t exist</h1>
       <p className="mt-3 text-muted">The link may be old or mistyped. Your saved project is still in this browser.</p>
       <div className="mt-8 flex justify-center gap-3">
-        <Link href="/basket/" className="btn btn-primary">Go to your basket</Link>
-        <Link href="/" className="btn">Home</Link>
+        <Link href="/basket/" className="btn btn-primary">
+          Go to your basket
+        </Link>
+        <Link href="/" className="btn">
+          Home
+        </Link>
       </div>
       <p className="mt-10 text-sm text-muted">
-        <Link href="/privacy/" className="underline underline-offset-4 hover:text-ink">Privacy policy</Link>
+        <Link href="/privacy/" className="underline underline-offset-4 hover:text-ink">
+          Privacy policy
+        </Link>
         {" · "}
-        <Link href="/terms/" className="underline underline-offset-4 hover:text-ink">Terms of use</Link>
+        <Link href="/terms/" className="underline underline-offset-4 hover:text-ink">
+          Terms of use
+        </Link>
       </p>
     </main>
   );

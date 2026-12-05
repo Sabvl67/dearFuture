@@ -42,7 +42,9 @@ export default function BlueprintPage() {
     if (Object.keys(patch).length) void updateReflection(patch);
   };
   const flushRef = useRef(flush);
-  flushRef.current = flush;
+  useEffect(() => {
+    flushRef.current = flush;
+  });
   // Save anything still pending when leaving the page.
   useEffect(() => () => flushRef.current(), []);
   const edit = (key: keyof Reflection, value: string) => {
@@ -66,22 +68,34 @@ export default function BlueprintPage() {
   const unsortedCount = items.filter((i) => !i.themeIds.some((id) => themeIds.has(id))).length;
   const nothingYet = items.length === 0 && themes.length === 0;
 
-  const setOption = <K extends keyof BlueprintOptions>(key: K, value: BlueprintOptions[K]) => setOptions((o) => ({ ...o, [key]: value }));
+  const setOption = <K extends keyof BlueprintOptions>(key: K, value: BlueprintOptions[K]) =>
+    setOptions((o) => ({ ...o, [key]: value }));
   const toggleTheme = (id: string, include: boolean) =>
-    setOption("excludedThemeIds", include ? options.excludedThemeIds.filter((x) => x !== id) : [...options.excludedThemeIds, id]);
+    setOption(
+      "excludedThemeIds",
+      include ? options.excludedThemeIds.filter((x) => x !== id) : [...options.excludedThemeIds, id],
+    );
 
   return (
     <div>
       <h1 className="font-serif text-3xl">Vision Blueprint</h1>
       <p className="mt-2 max-w-2xl text-muted">
-        A short Markdown file that sums up your themes, goals and context. Attach it in ChatGPT, Claude, Gemini or another AI assistant to get a
-        reality check or a plan, without writing a prompt yourself. Every question here is optional.
+        A short Markdown file that sums up your themes, goals and context. Attach it in ChatGPT, Claude, Gemini or
+        another AI assistant to get a reality check or a plan, without writing a prompt yourself. Every question here is
+        optional.
       </p>
 
       {nothingYet && (
         <p className="card mt-6 bg-note p-4 text-sm">
-          Your basket is empty, so the Blueprint will only hold your reflection. <Link href="/basket/" className="underline">Add notes or photos</Link>{" "}
-          and <Link href="/themes/" className="underline">group them into themes</Link> for a fuller picture.
+          Your basket is empty, so the Blueprint will only hold your reflection.{" "}
+          <Link href="/basket/" className="underline">
+            Add notes or photos
+          </Link>{" "}
+          and{" "}
+          <Link href="/themes/" className="underline">
+            group them into themes
+          </Link>{" "}
+          for a fuller picture.
         </p>
       )}
 
@@ -91,7 +105,9 @@ export default function BlueprintPage() {
             <h2 id="reflect-heading" className="font-serif text-xl">
               Reflect
             </h2>
-            <p className="mt-1 text-sm text-muted">Leave anything blank. The file will say it wasn&apos;t specified, so the AI asks instead of guessing.</p>
+            <p className="mt-1 text-sm text-muted">
+              Leave anything blank. The file will say it wasn&apos;t specified, so the AI asks instead of guessing.
+            </p>
             <div className="mt-4 space-y-5">
               {REFLECTION_SECTIONS.map((s) => (
                 <div key={s.key}>
@@ -148,7 +164,9 @@ export default function BlueprintPage() {
             <h2 id="include-heading" className="font-serif text-xl">
               What to include
             </h2>
-            <p className="mt-1 text-sm text-muted">Photo file names are never included. Photos only appear by their description.</p>
+            <p className="mt-1 text-sm text-muted">
+              Photo file names are never included. Photos only appear by their description.
+            </p>
             <fieldset className="mt-3 space-y-2">
               <legend className="sr-only">Parts of your project to include</legend>
               <Check
@@ -188,7 +206,11 @@ export default function BlueprintPage() {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => void copyText(markdown).then((ok) => setStatus(ok ? "Blueprint copied." : "Copy didn't work here. Use Download instead."))}
+                  onClick={() =>
+                    void copyText(markdown).then((ok) =>
+                      setStatus(ok ? "Blueprint copied." : "Copy didn't work here. Use Download instead."),
+                    )
+                  }
                 >
                   Copy text
                 </button>
@@ -196,7 +218,10 @@ export default function BlueprintPage() {
                   type="button"
                   className="btn btn-primary"
                   onClick={() => {
-                    download(new Blob([markdown], { type: "text/markdown;charset=utf-8" }), blueprintFileName(project.title));
+                    download(
+                      new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
+                      blueprintFileName(project.title),
+                    );
                     setStatus("Blueprint downloaded.");
                   }}
                 >
@@ -210,7 +235,7 @@ export default function BlueprintPage() {
             <pre
               tabIndex={0}
               aria-label="Blueprint preview"
-              className="mt-2 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-md border border-line bg-paper p-4 font-mono text-xs leading-relaxed"
+              className="mt-2 max-h-[60vh] overflow-auto rounded-md border border-line bg-paper p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap"
             >
               {markdown}
             </pre>
@@ -224,17 +249,24 @@ export default function BlueprintPage() {
               <li>Download the file and open your AI assistant.</li>
               <li>Attach the file, then paste the message below and send.</li>
             </ol>
-            <div className="mt-3 rounded-md border border-line bg-surface p-3 text-sm">{starterMessage(options.mode)}</div>
+            <div className="mt-3 rounded-md border border-line bg-surface p-3 text-sm">
+              {starterMessage(options.mode)}
+            </div>
             <button
               type="button"
               className="btn btn-sm mt-2"
-              onClick={() => void copyText(starterMessage(options.mode)).then((ok) => setStatus(ok ? "Message copied." : "Copy didn't work here. Select the text instead."))}
+              onClick={() =>
+                void copyText(starterMessage(options.mode)).then((ok) =>
+                  setStatus(ok ? "Message copied." : "Copy didn't work here. Select the text instead."),
+                )
+              }
             >
               Copy message
             </button>
             <p className="mt-4 text-xs text-muted">
-              Dear Future makes this file in your browser and sends it nowhere. Once you upload it to an AI service, that service&apos;s own privacy
-              terms apply, so read the preview first and untick anything you&apos;d rather keep private.
+              Dear Future makes this file in your browser and sends it nowhere. Once you upload it to an AI service,
+              that service&apos;s own privacy terms apply, so read the preview first and untick anything you&apos;d
+              rather keep private.
             </p>
           </section>
         </div>
@@ -245,10 +277,26 @@ export default function BlueprintPage() {
   );
 }
 
-function Check({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Check({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <div className="flex items-center gap-2">
-      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-[var(--color-accent)]" />
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="accent-[var(--color-accent)]"
+      />
       <label htmlFor={id} className="text-sm">
         {label}
       </label>

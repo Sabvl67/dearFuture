@@ -28,18 +28,18 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3">
           <Link href="/" className="font-serif text-lg">
             Dear Future
           </Link>
-          <nav aria-label="Steps" className="flex-1">
-            <ol className="flex flex-wrap gap-1">
+          <nav aria-label="Steps" className="-mx-4 w-full overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:flex-1 sm:px-0">
+            <ol className="flex gap-1">
               {STEPS.map((s, i) => (
                 <li key={s.href}>
                   <Link
                     href={s.href}
                     aria-current={i === current ? "step" : undefined}
-                    className={`block rounded-md px-3 py-1.5 text-sm ${
+                    className={`block rounded-md px-2.5 py-2 text-sm whitespace-nowrap sm:px-3 ${
                       i === current ? "bg-accent-soft font-medium text-accent-strong" : "text-muted hover:text-ink"
                     }`}
                   >
@@ -53,7 +53,11 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">
-        {status === "loading" && <p className="text-muted">Opening your project…</p>}
+        {status === "loading" && (
+          <p className="text-muted" role="status">
+            Opening your project…
+          </p>
+        )}
         {status === "error" && (
           <div role="alert" className="card border-danger p-5 text-danger">
             {loadError}
@@ -66,9 +70,16 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function StepFooter({ back, next }: { back?: { href: string; label: string }; next?: { href: string; label: string } }) {
+export function StepFooter({
+  back,
+  next,
+}: {
+  back?: { href: string; label: string };
+  next?: { href: string; label: string };
+}) {
   return (
-    <div className="mt-10 flex items-center justify-between border-t border-line pt-6">
+    // Sticky on phones so the next step is always one tap away.
+    <div className="sticky bottom-0 z-20 -mx-4 mt-10 flex items-center justify-between gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-6 sm:pb-0 sm:backdrop-blur-none">
       {back ? (
         <Link href={back.href} className="btn">
           {back.label}

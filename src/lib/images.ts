@@ -1,16 +1,26 @@
-// Browser-side image handling: validation, hashing, size reading and thumbnails.
+// Browser-side image handling: validation, hashing, size reading, HEIC conversion and thumbnails.
 
+/** Types we store. HEIC photos are converted to JPEG before they are stored. */
 export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
-export const ACCEPT_ATTR = ACCEPTED_TYPES.join(",");
+const HEIC_TYPES = ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"];
+export const ACCEPT_ATTR = [...ACCEPTED_TYPES, "image/heic", "image/heif", ".heic", ".heif"].join(",");
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_ITEMS = 200;
 const THUMB_MAX = 480;
 
 export type ValidationResult = { ok: true } | { ok: false; reason: string };
 
+/** iPhone photos. Some browsers leave the type blank, so check the extension too. */
+export function isHeicLike(file: { name: string; type: string }): boolean {
+  return HEIC_TYPES.includes(file.type.toLowerCase()) || /\.(heic|heif)$/i.test(file.name);
+}
+
 export function validateFile(file: { name: string; type: string; size: number }): ValidationResult {
-  if (!(ACCEPTED_TYPES as readonly string[]).includes(file.type)) {
-    return { ok: false, reason: `${file.name}: only JPEG, PNG, WebP and GIF images are supported.` };
+  if (!(ACCEPTED_TYPES as readonly string[]).includes(file.type) && !isHeicLike(file)) {
+    return {
+      ok: false,
+      reason: `${file.name}: only JPEG, PNG, WebP, GIF and iPhone (HEIC) photos are supported.`,
+    };
   }
   if (file.size > MAX_FILE_BYTES) {
     const mb = (file.size / 1024 / 1024).toFixed(1);
@@ -18,6 +28,39 @@ export function validateFile(file: { name: string; type: string; size: number })
   }
   if (file.size === 0) return { ok: false, reason: `${file.name} is empty.` };
   return { ok: true };
+}
+
+const jpegName = (name: string) => name.replace(/\.(heic|heif)$/i, "") + ".jpg";
+
+/**
+ * Turn an iPhone HEIC photo into a JPEG so it shows and prints in every browser.
+ * Safari can decode HEIC itself, which is fast. Other browsers load a converter on demand
+ * (about 3 MB, only downloaded the first time someone adds a HEIC photo).
+ */
+export async function convertHeic(file: File): Promise<File> {
+  let jpeg: Blob | null = null;
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      jpeg = await bitmapToJpeg(bitmap, 0.92);
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    // Not supported natively. Fall through to the converter.
+  }
+  if (!jpeg) {
+    try {
+      const { heicTo } = await import("heic-to/next");
+      jpeg = await heicTo({ blob: file, type: "image/jpeg", quality: 0.92 });
+    } catch (err) {
+      console.error(err);
+      throw new Error(
+        "this iPhone photo couldn't be converted. On your iPhone, go to Settings, Camera, Formats and pick Most Compatible, or export it as JPEG and try again.",
+      );
+    }
+  }
+  return new File([jpeg], jpegName(file.name), { type: "image/jpeg", lastModified: file.lastModified });
 }
 
 export async function sha256(blob: Blob): Promise<string> {
@@ -40,9 +83,8 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
   );
 }
 
-/** Small JPEG preview for the UI. Originals are kept untouched for printing. */
-export async function makeThumbnail(bitmap: ImageBitmap): Promise<Blob> {
-  const scale = Math.min(1, THUMB_MAX / Math.max(bitmap.width, bitmap.height));
+async function bitmapToJpeg(bitmap: ImageBitmap, quality: number, maxSide = Infinity): Promise<Blob> {
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale));
   const h = Math.max(1, Math.round(bitmap.height * scale));
   const canvas = document.createElement("canvas");
@@ -54,7 +96,12 @@ export async function makeThumbnail(bitmap: ImageBitmap): Promise<Blob> {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(bitmap, 0, 0, w, h);
-  return canvasToBlob(canvas, "image/jpeg", 0.82);
+  return canvasToBlob(canvas, "image/jpeg", quality);
+}
+
+/** Small JPEG preview for the UI. Originals are kept untouched for printing. */
+export async function makeThumbnail(bitmap: ImageBitmap): Promise<Blob> {
+  return bitmapToJpeg(bitmap, 0.82, THUMB_MAX);
 }
 
 /**

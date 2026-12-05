@@ -2,18 +2,17 @@
 // Text is drawn to a canvas first so any language or emoji prints, which PDF standard fonts can't do.
 import { PDFDocument, rgb } from "pdf-lib";
 import { coverCrop } from "./images";
-import { pageFrame } from "./layout";
+import { getTemplate, pageFrame } from "./layout";
 import type { BasketItem, Board, ID } from "./types";
 
 const PRINT_PPI = 300;
 const MAX_IMAGE_PX = 2400; // keeps memory sane on phones while still printing well
 const TEXT_SCALE = 3; // canvas pixels per PDF point for text blocks
 
-export const COLORS = {
-  ink: "#1f2421",
-  muted: "#5f6661",
-  paper: "#f4f3ee",
-};
+function hexToRgb(hex: string) {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+}
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const lines: string[] = [];
@@ -82,12 +81,15 @@ async function renderText(text: string, wPt: number, hPt: number, o: TextBlockOp
   const x = o.align === "center" ? canvas.width / 2 : pad;
   const top = pad + Math.max(0, (innerH - lines.length * lineH) / 2);
   lines.forEach((line, i) => ctx.fillText(line, x, top + i * lineH, innerW));
-  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Text render failed"))), "image/png"));
+  const blob = await new Promise<Blob>((res, rej) =>
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error("Text render failed"))), "image/png"),
+  );
   return new Uint8Array(await blob.arrayBuffer());
 }
 
 const serif = (px: number) => `${px}px Georgia, "Times New Roman", serif`;
 const sans = (px: number) => `${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+const sansBold = (px: number) => `600 ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
 export interface PdfInput {
   board: Board;
@@ -96,15 +98,22 @@ export interface PdfInput {
   onProgress?: (done: number, total: number) => void;
 }
 
-export async function exportBoardPdf({ board, items, getOriginal, onProgress }: PdfInput): Promise<Uint8Array> {
-  const frame = pageFrame(board.pageSize, board.orientation);
+export interface PdfResult {
+  bytes: Uint8Array;
+  /** Items that couldn't be drawn (usually a damaged photo). The rest of the page is still made. */
+  skipped: number;
+}
+
+export async function exportBoardPdf({ board, items, getOriginal, onProgress }: PdfInput): Promise<PdfResult> {
+  const frame = pageFrame(board.pageSize, board.orientation, board.templateId);
+  const { style } = getTemplate(board.templateId);
   const { w: W, h: H } = frame.page;
   const doc = await PDFDocument.create();
   doc.setTitle(board.title || "Vision board");
   doc.setCreator("Dear Future");
   doc.setProducer("Dear Future");
   const page = doc.addPage([W, H]);
-  page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(1, 1, 1) });
+  page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: hexToRgb(style.background) });
 
   // PDF y runs bottom-up; our rects run top-down.
   const toPdf = (r: { x: number; y: number; w: number; h: number }) => ({
@@ -116,11 +125,12 @@ export async function exportBoardPdf({ board, items, getOriginal, onProgress }: 
 
   if (board.title.trim()) {
     const t = toPdf(frame.title);
-    const png = await renderText(board.title.trim(), t.width, t.height - 12, {
-      font: serif,
-      color: COLORS.ink,
-      align: "center",
-      maxSizePt: 26,
+    const text = style.titleUppercase ? board.title.trim().toUpperCase() : board.title.trim();
+    const png = await renderText(text, t.width, t.height - 12, {
+      font: style.titleFont === "serif" ? serif : sansBold,
+      color: style.ink,
+      align: style.titleAlign,
+      maxSizePt: style.titleSizePt,
       minSizePt: 12,
       paddingPt: 0,
     });
@@ -129,39 +139,43 @@ export async function exportBoardPdf({ board, items, getOriginal, onProgress }: 
 
   const byId = new Map(items.map((i) => [i.id, i]));
   const filled = board.slots.filter((s) => s.itemId && byId.has(s.itemId));
-  let done = 0;
-  for (const slot of filled) {
+  let skipped = 0;
+  for (const [done, slot] of filled.entries()) {
     onProgress?.(done, filled.length);
     const item = byId.get(slot.itemId as string);
     if (!item) continue;
     const box = toPdf(slot);
-    if (item.kind === "image") {
-      const original = await getOriginal(item.id);
-      if (!original) continue;
-      const maxPx = Math.min(MAX_IMAGE_PX, (Math.max(box.width, box.height) / 72) * PRINT_PPI);
-      const jpg = await coverCrop(original, box.width, box.height, maxPx);
-      page.drawImage(await doc.embedJpg(new Uint8Array(await jpg.arrayBuffer())), box);
-    } else {
-      const png = await renderText(item.text, box.width, box.height, {
-        font: sans,
-        color: COLORS.ink,
-        background: COLORS.paper,
-        align: "center",
-        maxSizePt: 16,
-        minSizePt: 6,
-        paddingPt: 10,
-      });
-      page.drawImage(await doc.embedPng(png), box);
+    try {
+      if (item.kind === "image") {
+        const original = await getOriginal(item.id);
+        if (!original) throw new Error("Missing original");
+        const maxPx = Math.min(MAX_IMAGE_PX, (Math.max(box.width, box.height) / 72) * PRINT_PPI);
+        const jpg = await coverCrop(original, box.width, box.height, maxPx);
+        page.drawImage(await doc.embedJpg(new Uint8Array(await jpg.arrayBuffer())), box);
+      } else {
+        const png = await renderText(item.text, box.width, box.height, {
+          font: sans,
+          color: style.ink,
+          background: style.noteBackground,
+          align: "center",
+          maxSizePt: 16,
+          minSizePt: 6,
+          paddingPt: 10,
+        });
+        page.drawImage(await doc.embedPng(png), box);
+      }
+    } catch (err) {
+      console.error(err);
+      skipped++;
     }
-    done++;
   }
   onProgress?.(filled.length, filled.length);
-  return doc.save();
+  return { bytes: await doc.save(), skipped };
 }
 
 /** Warn when a photo would print below ~150 PPI in its slot. */
 export function lowResolutionItems(board: Board, items: BasketItem[]): ID[] {
-  const { page } = pageFrame(board.pageSize, board.orientation);
+  const { page } = pageFrame(board.pageSize, board.orientation, board.templateId);
   const byId = new Map(items.map((i) => [i.id, i]));
   const low: ID[] = [];
   for (const s of board.slots) {

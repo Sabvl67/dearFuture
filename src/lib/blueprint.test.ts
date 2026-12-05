@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { blueprintFileName, buildBlueprint, defaultBlueprintOptions, starterMessage, type BlueprintOptions } from "./blueprint";
+import {
+  blueprintFileName,
+  buildBlueprint,
+  defaultBlueprintOptions,
+  starterMessage,
+  type BlueprintOptions,
+} from "./blueprint";
 import { emptyReflection, type BasketItem, type Project, type Theme } from "./types";
 
 const project: Project = {
@@ -81,14 +87,23 @@ describe("buildBlueprint", () => {
   });
 
   it("includes reflection answers when given", () => {
-    const md = build({}, { ...project, reflection: { ...emptyReflection(), vision: "Calmer\n\nMore outside", constraints: "About 5 hours a week" } });
+    const md = build(
+      {},
+      {
+        ...project,
+        reflection: { ...emptyReflection(), vision: "Calmer\n\nMore outside", constraints: "About 5 hours a week" },
+      },
+    );
     expect(md).toContain("## Personal vision\n\nCalmer\n\nMore outside");
     expect(md).toContain("About 5 hours a week");
     expect(md).not.toContain("- Available time, budget and resources.");
   });
 
   it("leaves out personal context when asked", () => {
-    const md = build({ includeReflection: false }, { ...project, reflection: { ...emptyReflection(), situation: "Secret job change" } });
+    const md = build(
+      { includeReflection: false },
+      { ...project, reflection: { ...emptyReflection(), situation: "Secret job change" } },
+    );
     expect(md).not.toContain("Secret job change");
     expect(md).not.toContain("## Personal vision");
     expect(md).toContain("Left out on purpose.");
@@ -110,9 +125,20 @@ describe("buildBlueprint", () => {
   });
 
   it("keeps user text from breaking the document structure", () => {
-    const tricky: BasketItem = { ...base, id: "n3", kind: "note", text: "# Big\n- list\nline", themeIds: ["t1"], order: 5 };
+    const tricky: BasketItem = {
+      ...base,
+      id: "n3",
+      kind: "note",
+      text: "# Big\n- list\nline",
+      themeIds: ["t1"],
+      order: 5,
+    };
     const md = buildBlueprint({
-      project: { ...project, title: "## Hacked", reflection: { ...emptyReflection(), vision: "## Not a heading\n---" } },
+      project: {
+        ...project,
+        title: "## Hacked",
+        reflection: { ...emptyReflection(), vision: "## Not a heading\n---" },
+      },
       items: [tricky],
       themes,
       options: defaultBlueprintOptions(),
@@ -126,7 +152,9 @@ describe("buildBlueprint", () => {
 
   it("handles any language", () => {
     const note: BasketItem = { ...base, id: "n4", kind: "note", text: "学习法语 ✨", themeIds: ["t1"], order: 1 };
-    expect(buildBlueprint({ project, items: [note], themes, options: defaultBlueprintOptions(), now: at })).toContain("- 学习法语 ✨");
+    expect(buildBlueprint({ project, items: [note], themes, options: defaultBlueprintOptions(), now: at })).toContain(
+      "- 学习法语 ✨",
+    );
   });
 });
 

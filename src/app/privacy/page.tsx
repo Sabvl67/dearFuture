@@ -24,7 +24,9 @@ export default function PrivacyPage() {
       <h2>The short version</h2>
       <ul>
         <li>There is no account and no sign-up.</li>
-        <li>Your photos, notes, themes and boards are saved only in your browser on your device. We never receive them.</li>
+        <li>
+          Your photos, notes, themes and boards are saved only in your browser on your device. We never receive them.
+        </li>
         <li>Your PDF and backup files are made on your device and saved straight to it.</li>
         <li>We do not use cookies, analytics, ads or tracking.</li>
         <li>We do not sell or share personal information.</li>
@@ -37,24 +39,26 @@ export default function PrivacyPage() {
         copies, your notes, theme names and board layouts. This data is not sent to us or to anyone else.
       </p>
       <p>
-        Because it lives only in your browser, anyone who uses the same browser profile on your device can see it. You can
-        delete it at any time with <strong>Start over</strong> on the{" "}
-        <Link href="/finish/">Download page</Link>, or by clearing this site&apos;s data in your browser settings.
-        Browsers can also clear it on their own when space runs low, so keep a backup file of anything you care about.
+        Because it lives only in your browser, anyone who uses the same browser profile on your device can see it. You
+        can delete it at any time with <strong>Start over</strong> on the <Link href="/finish/">Download page</Link>, or
+        by clearing this site&apos;s data in your browser settings. Browsers can also clear it on their own when space
+        runs low, so keep a backup file of anything you care about.
       </p>
 
       <h2>Files you download</h2>
       <p>
         The PDF of your board and the backup file are created in your browser and saved to your device. The backup file
-        contains your original photos and notes. Treat it like any other private file, and be careful who you share it with.
+        contains your original photos and notes. Treat it like any other private file, and be careful who you share it
+        with.
       </p>
 
       <h2>What our hosting provider sees</h2>
       <p>
-        To load the website, your browser connects to our hosting provider, <Fill>hosting provider, for example Vercel</Fill>.
-        Like almost every website host, it may automatically log technical details such as your IP address, browser type,
-        the pages requested and the time. We use these logs only to keep the site running and secure, and we do not use them
-        to identify you. <Fill>how long the host keeps logs, and where its servers are</Fill>
+        To load the website, your browser connects to our hosting provider,{" "}
+        <Fill>hosting provider, for example Vercel</Fill>. Like almost every website host, it may automatically log
+        technical details such as your IP address, browser type, the pages requested and the time. We use these logs
+        only to keep the site running and secure, and we do not use them to identify you.{" "}
+        <Fill>how long the host keeps logs, and where its servers are</Fill>
       </p>
 
       <h2>Cookies and similar technology</h2>
@@ -70,8 +74,8 @@ export default function PrivacyPage() {
 
       <h2>Children</h2>
       <p>
-        Dear Future is not meant for children under {MIN_AGE}. We do not knowingly collect personal information from anyone,
-        including children, because the app does not send your content to us.
+        Dear Future is not meant for children under {MIN_AGE}. We do not knowingly collect personal information from
+        anyone, including children, because the app does not send your content to us.
       </p>
 
       <h2>Your rights</h2>
@@ -88,8 +92,8 @@ export default function PrivacyPage() {
 
       <h2>Changes to this policy</h2>
       <p>
-        If we change how Dear Future handles data, we will update this page and the date at the top. If a change means data
-        would leave your device, we will tell you in the app before it happens.
+        If we change how Dear Future handles data, we will update this page and the date at the top. If a change means
+        data would leave your device, we will tell you in the app before it happens.
       </p>
 
       <p>

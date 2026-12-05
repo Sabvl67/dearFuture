@@ -26,7 +26,14 @@ export interface Reflection {
   questions: string;
 }
 
-export const REFLECTION_KEYS = ["vision", "motivations", "situation", "constraints", "priorities", "questions"] as const;
+export const REFLECTION_KEYS = [
+  "vision",
+  "motivations",
+  "situation",
+  "constraints",
+  "priorities",
+  "questions",
+] as const;
 export const REFLECTION_MAX = 4000;
 
 export const emptyReflection = (): Reflection => ({
@@ -82,7 +89,8 @@ export interface Theme {
   order: number;
 }
 
-export type TemplateId = "grid" | "collage";
+// Adding a template id widens this union; older saved boards stay valid, so no schema bump is needed.
+export type TemplateId = "grid" | "collage" | "editorial" | "mosaic" | "centerpiece" | "minimal";
 export type PageSize = "letter" | "a4";
 export type Orientation = "portrait" | "landscape";
 
