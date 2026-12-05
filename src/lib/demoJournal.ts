@@ -1,5 +1,6 @@
 // A sample journal for the home page, built from the app's own stickers and stationery.
 // The "photos" are simple drawn illustrations (inline SVG made for this site), not stock or AI images.
+import { MESH_PRESETS, presetMesh } from "./backgrounds";
 import type { CardFields } from "./stationery";
 import type { BasketItem, CanvasElement, ID, ImageItem, JournalPage } from "./types";
 
@@ -71,11 +72,18 @@ const heading = (text: string, ...r: [number, number, number, number, number?]) 
 const card = (fields: CardFields, ...r: [number, number, number, number, number?]) =>
   ({ ...base(...r), kind: "card", ...fields }) as CanvasElement;
 const check = (text: string, done = false) => ({ id: `c${n++}`, text, done });
+// Soft mesh backgrounds on two pages show off the page-background feature.
+const mesh = (id: string) =>
+  presetMesh(
+    MESH_PRESETS.find((p) => p.id === id)!,
+    7,
+  );
 
 export const DEMO_PAGES: JournalPage[] = [
   {
     id: "p1",
     paper: "dots",
+    background: null,
     elements: [
       heading("Slow mornings", 0.12, 0.07, 0.76, 0.08),
       sticker("underline", "", 0.3, 0.15, 0.4, 0.03),
@@ -96,6 +104,7 @@ export const DEMO_PAGES: JournalPage[] = [
   {
     id: "p2",
     paper: "grid",
+    background: mesh("sage-sky"),
     elements: [
       card(
         {
@@ -133,6 +142,7 @@ export const DEMO_PAGES: JournalPage[] = [
   {
     id: "p3",
     paper: "lined",
+    background: null,
     elements: [
       card(
         { card: "quote", variant: "ink", data: { text: "Small steps, every day.", author: "" } },
@@ -165,6 +175,7 @@ export const DEMO_PAGES: JournalPage[] = [
   {
     id: "p4",
     paper: "dots",
+    background: mesh("golden"),
     elements: [
       heading("More of this", 0.12, 0.07, 0.76, 0.08),
       pic("plant", "polaroid", 0.2, 0.2, 0.6, 0.47, 2),
