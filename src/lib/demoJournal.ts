@@ -76,6 +76,7 @@ export const DEMO_PAGES: JournalPage[] = [
   {
     id: "p1",
     paper: "dots",
+    background: null,
     elements: [
       heading("Slow mornings", 0.12, 0.07, 0.76, 0.08),
       sticker("underline", "", 0.3, 0.15, 0.4, 0.03),
@@ -96,6 +97,7 @@ export const DEMO_PAGES: JournalPage[] = [
   {
     id: "p2",
     paper: "grid",
+    background: null,
     elements: [
       card(
         {
@@ -133,6 +135,7 @@ export const DEMO_PAGES: JournalPage[] = [
   {
     id: "p3",
     paper: "lined",
+    background: null,
     elements: [
       card(
         { card: "quote", variant: "ink", data: { text: "Small steps, every day.", author: "" } },
@@ -165,6 +168,7 @@ export const DEMO_PAGES: JournalPage[] = [
   {
     id: "p4",
     paper: "dots",
+    background: null,
     elements: [
       heading("More of this", 0.12, 0.07, 0.76, 0.08),
       pic("plant", "polaroid", 0.2, 0.2, 0.6, 0.47, 2),
